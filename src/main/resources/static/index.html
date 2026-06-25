@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Explainable Stock Decision-Support System</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f5f7fa;
+      margin: 0;
+      padding: 0;
+      color: #222;
+    }
+
+    header {
+      background-color: #1f2937;
+      color: white;
+      padding: 24px;
+      text-align: center;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 28px;
+    }
+
+    header p {
+      margin-top: 8px;
+      font-size: 15px;
+      color: #d1d5db;
+    }
+
+    .container {
+      width: 90%;
+      max-width: 1100px;
+      margin: 30px auto;
+    }
+
+    .panel {
+      background-color: white;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+      margin-bottom: 24px;
+    }
+
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: end;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      min-width: 180px;
+    }
+
+    label {
+      font-weight: bold;
+      margin-bottom: 6px;
+    }
+
+    select, input {
+      padding: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 15px;
+    }
+
+    button {
+      padding: 11px 20px;
+      border: none;
+      border-radius: 8px;
+      background-color: #2563eb;
+      color: white;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background-color: #1d4ed8;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background-color: #ffffff;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+      text-align: center;
+    }
+
+    .card h3 {
+      margin: 0;
+      font-size: 15px;
+      color: #6b7280;
+    }
+
+    .card p {
+      margin: 12px 0 0;
+      font-size: 26px;
+      font-weight: bold;
+      color: #111827;
+    }
+
+    .explanation {
+      line-height: 1.6;
+      font-size: 16px;
+    }
+
+    .warning {
+      background-color: #fff7ed;
+      border-left: 5px solid #f97316;
+      padding: 16px;
+      border-radius: 8px;
+      line-height: 1.6;
+    }
+
+    .error {
+      background-color: #fee2e2;
+      border-left: 5px solid #dc2626;
+      padding: 16px;
+      border-radius: 8px;
+      color: #7f1d1d;
+      display: none;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 16px;
+      background-color: white;
+    }
+
+    th, td {
+      border-bottom: 1px solid #e5e7eb;
+      padding: 10px;
+      text-align: center;
+      font-size: 14px;
+    }
+
+    th {
+      background-color: #f3f4f6;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
+
+    .chart-box {
+      background-color: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+
+    .chart-box h2 {
+      margin-top: 0;
+    }
+
+    canvas {
+      max-height: 360px;
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <h1>Explainable Stock Decision-Support System</h1>
+  <p>Historical backtesting for retail investors — not a prediction tool.</p>
+</header>
+
+<div class="container">
+
+  <div class="panel">
+    <h2>Run Backtest</h2>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label for="symbol">Stock</label>
+        <select id="symbol">
+          <option value="AAPL">Apple (AAPL)</option>
+          <option value="NVDA">NVIDIA (NVDA)</option>
+          <option value="TSLA">Tesla (TSLA)</option>
+          <option value="TSMC">TSMC (TSMC)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="shortPeriod">Short MA Period</label>
+        <input type="number" id="shortPeriod" value="20">
+      </div>
+
+      <div class="form-group">
+        <label for="longPeriod">Long MA Period</label>
+        <input type="number" id="longPeriod" value="50">
+      </div>
+
+      <button onclick="runBacktest()">Run Backtest</button>
+    </div>
+  </div>
+
+  <div id="errorBox" class="error"></div>
+
+  <div id="resultsSection" class="hidden">
+
+    <div class="cards">
+      <div class="card">
+        <div class="panel">
+          <h2>Visual Analysis</h2>
+
+          <div class="chart-grid">
+            <div class="chart-box">
+              <h2>Performance Metrics</h2>
+              <canvas id="metricsChart"></canvas>
+            </div>
+
+            <div class="chart-box">
+              <h2>Trade Return Distribution</h2>
+              <canvas id="tradeReturnChart"></canvas>
+            </div>
+
+            <div class="chart-box">
+              <h2>Win / Loss Distribution</h2>
+              <canvas id="winLossChart"></canvas>
+            </div>
+          </div>
+        </div>
+        <h3>Win Rate</h3>
+        <p id="winRate">-</p>
+      </div>
+
+      <div class="card">
+        <h3>Average Return</h3>
+        <p id="averageReturn">-</p>
+      </div>
+
+      <div class="card">
+        <h3>Volatility</h3>
+        <p id="volatility">-</p>
+      </div>
+
+      <div class="card">
+        <h3>Maximum Drawdown</h3>
+        <p id="maxDrawdown">-</p>
+      </div>
+
+      <div class="card">
+        <h3>Number of Trades</h3>
+        <p id="numberOfTrades">-</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Plain-language Explanation</h2>
+      <p id="explanation" class="explanation"></p>
+    </div>
+
+    <div class="panel">
+      <h2>Risk and Behavioural Warning</h2>
+      <div id="warning" class="warning"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Trade Details</h2>
+      <table>
+        <thead>
+        <tr>
+          <th>Buy Date</th>
+          <th>Sell Date</th>
+          <th>Buy Price</th>
+          <th>Sell Price</th>
+          <th>Holding Days</th>
+          <th>Return %</th>
+        </tr>
+        </thead>
+        <tbody id="tradeTableBody">
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+  let metricsChart = null;
+  let tradeReturnChart = null;
+  let winLossChart = null;
+  async function runBacktest() {
+    const symbol = document.getElementById("symbol").value;
+    const shortPeriod = document.getElementById("shortPeriod").value;
+    const longPeriod = document.getElementById("longPeriod").value;
+
+    const errorBox = document.getElementById("errorBox");
+    const resultsSection = document.getElementById("resultsSection");
+
+    errorBox.style.display = "none";
+    errorBox.innerText = "";
+
+    if (Number(shortPeriod) >= Number(longPeriod)) {
+      showError("Short MA Period must be smaller than Long MA Period.");
+      return;
+    }
+
+    try {
+      const url = `/api/backtest/${symbol}?shortPeriod=${shortPeriod}&longPeriod=${longPeriod}`;
+
+      const response = await fetch(url);
+
+      if (!response.ok) {
+        throw new Error("Backend returned an error. Please check your CSV file or parameters.");
+      }
+
+      const data = await response.json();
+
+      document.getElementById("winRate").innerText = data.winRate + "%";
+      document.getElementById("averageReturn").innerText = data.averageReturn + "%";
+      document.getElementById("volatility").innerText = data.volatility + "%";
+      document.getElementById("maxDrawdown").innerText = data.maxDrawdown + "%";
+      document.getElementById("numberOfTrades").innerText = data.numberOfTrades;
+
+      document.getElementById("explanation").innerText = data.explanation;
+      document.getElementById("warning").innerText = data.warning;
+
+      fillTradeTable(data.trades);
+      renderCharts(data);
+
+      resultsSection.classList.remove("hidden");
+
+    } catch (error) {
+      showError(error.message);
+    }
+  }
+
+  function fillTradeTable(trades) {
+    const tableBody = document.getElementById("tradeTableBody");
+    tableBody.innerHTML = "";
+
+    trades.forEach(trade => {
+      const row = document.createElement("tr");
+
+      row.innerHTML = `
+                <td>${trade.buyDate}</td>
+                <td>${trade.sellDate}</td>
+                <td>${trade.buyPrice.toFixed(2)}</td>
+                <td>${trade.sellPrice.toFixed(2)}</td>
+                <td>${trade.holdingDays}</td>
+                <td>${trade.returnPercentage.toFixed(2)}%</td>
+            `;
+
+      tableBody.appendChild(row);
+    });
+  }
+
+  function renderCharts(data) {
+    destroyExistingCharts();
+
+    renderMetricsChart(data);
+    renderTradeReturnChart(data.trades);
+    renderWinLossChart(data.trades);
+  }
+
+  function destroyExistingCharts() {
+    if (metricsChart !== null) {
+      metricsChart.destroy();
+    }
+
+    if (tradeReturnChart !== null) {
+      tradeReturnChart.destroy();
+    }
+
+    if (winLossChart !== null) {
+      winLossChart.destroy();
+    }
+  }
+
+  function renderMetricsChart(data) {
+    const ctx = document.getElementById("metricsChart");
+
+    metricsChart = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: [
+          "Win Rate",
+          "Average Return",
+          "Volatility",
+          "Max Drawdown"
+        ],
+        datasets: [{
+          label: "Percentage (%)",
+          data: [
+            data.winRate,
+            data.averageReturn,
+            data.volatility,
+            data.maxDrawdown
+          ],
+          backgroundColor: [
+            "#2563eb",
+            "#16a34a",
+            "#f97316",
+            "#dc2626"
+          ]
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          title: {
+            display: true,
+            text: "Historical Performance Metrics"
+          },
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                return context.raw + "%";
+              }
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: false,
+            title: {
+              display: true,
+              text: "Percentage (%)"
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function renderTradeReturnChart(trades) {
+    const ctx = document.getElementById("tradeReturnChart");
+
+    const labels = trades.map((trade, index) => "Trade " + (index + 1));
+    const returns = trades.map(trade => trade.returnPercentage);
+
+    const colours = returns.map(value => {
+      return value >= 0 ? "#16a34a" : "#dc2626";
+    });
+
+    tradeReturnChart = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: labels,
+        datasets: [{
+          label: "Return per Trade (%)",
+          data: returns,
+          backgroundColor: colours
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          title: {
+            display: true,
+            text: "Return Percentage for Each Completed Trade"
+          },
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                return context.raw.toFixed(2) + "%";
+              }
+            }
+          }
+        },
+        scales: {
+          y: {
+            title: {
+              display: true,
+              text: "Return (%)"
+            }
+          },
+          x: {
+            title: {
+              display: true,
+              text: "Completed Trades"
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function renderWinLossChart(trades) {
+    const ctx = document.getElementById("winLossChart");
+
+    const winningTrades = trades.filter(trade => trade.returnPercentage > 0).length;
+    const losingTrades = trades.filter(trade => trade.returnPercentage <= 0).length;
+
+    winLossChart = new Chart(ctx, {
+      type: "doughnut",
+      data: {
+        labels: ["Winning Trades", "Losing Trades"],
+        datasets: [{
+          data: [winningTrades, losingTrades],
+          backgroundColor: ["#16a34a", "#dc2626"]
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          title: {
+            display: true,
+            text: "Winning vs Losing Trades"
+          },
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                const total = winningTrades + losingTrades;
+                const value = context.raw;
+                const percentage = total === 0 ? 0 : ((value / total) * 100).toFixed(2);
+                return context.label + ": " + value + " trades (" + percentage + "%)";
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function showError(message) {
+    const errorBox = document.getElementById("errorBox");
+    errorBox.innerText = message;
+    errorBox.style.display = "block";
+  }
+</script>
+
+</body>
+</html>
