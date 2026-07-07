@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Chart from "chart.js/auto";
-import { CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, createChart } from "lightweight-charts";
+import {
+  CandlestickSeries,
+  ColorType,
+  CrosshairMode,
+  HistogramSeries,
+  createChart,
+} from "lightweight-charts";
 
 const stocks = [
   { value: "AAPL", label: "Apple, Inc. (AAPL)" },
@@ -20,6 +26,24 @@ const ranges = [
   { value: "5Y", label: "5Y" },
   { value: "MAX", label: "Max" },
 ];
+
+const strategyPresetDescriptions = {
+  "5_20":
+    "Best for short-term trading and capturing quick momentum. High trading frequency allows it to catch sudden price spikes, but it is highly susceptible to market noise and false breakouts (whipsaws).",
+  "20_50":
+    "The top choice for retail investors and mid-term swing trading. Ideal for capturing large price swings in volatile stocks like Tesla or Meta, effectively filtering out short-term daily fluctuations.",
+  "50_200":
+    "Known as the 'Golden Cross', a key long-term indicator for institutions. Perfect for long-term passive investors. It excels at completely avoiding historic market crashes (e.g., the 2000 Dot-com bubble), though it responds slower to trend changes.",
+  "10_100":
+    "Designed for steady mid-to-long term portfolio allocation. It balances short-term sensitivity with reliable long-term downside protection.",
+};
+
+const strategyPresetValues = {
+  "5_20": { shortMa: "5", longMa: "20" },
+  "20_50": { shortMa: "20", longMa: "50" },
+  "50_200": { shortMa: "50", longMa: "200" },
+  "10_100": { shortMa: "10", longMa: "100" },
+};
 
 function formatPercentage(value) {
   return value === undefined || value === null ? "-" : `${value}%`;
@@ -45,6 +69,20 @@ function formatChartDate(value) {
   }
 
   return `${day}/${month}/${year}`;
+}
+
+function formatMiniChartDate(value) {
+  if (!value) {
+    return "";
+  }
+
+  const date = new Date(`${value}T00:00:00`);
+
+  if (Number.isNaN(date.getTime())) {
+    return String(value);
+  }
+
+  return date.toLocaleString("en-US", { month: "short", year: "2-digit" });
 }
 
 function subtractRange(date, range) {
@@ -89,6 +127,169 @@ function filterPricesByRange(prices, range) {
   return prices.filter((price) => new Date(price.date) >= startDate);
 }
 
+function calculateStandardDeviation(values) {
+  if (values.length === 0) {
+    return 0;
+  }
+
+  const average = values.reduce((sum, value) => sum + value, 0) / values.length;
+  const variance = values.reduce((sum, value) => sum + (value - average) ** 2, 0) / values.length;
+  return Math.sqrt(variance);
+}
+
+function getTradeDate(trade) {
+  return trade.sellDate ?? trade.exitDate ?? trade.buyDate ?? trade.entryDate ?? "";
+}
+
+function getTradeReturn(trade) {
+  return trade.returnPercentage ?? trade.returnPercent ?? 0;
+}
+
+function groupTradesByMonth(trades) {
+  const buckets = new Map();
+
+  trades.forEach((trade) => {
+    const date = getTradeDate(trade);
+    const label = date ? new Date(`${date}T00:00:00`).toLocaleString("en-US", { month: "short", year: "2-digit" }) : "N/A";
+    buckets.set(label, (buckets.get(label) ?? 0) + 1);
+  });
+
+  return {
+    labels: Array.from(buckets.keys()),
+    data: Array.from(buckets.values()),
+  };
+}
+
+function getRollingVolatilitySeries(trades, windowSize = 4) {
+  return trades.map((trade, index) => {
+    const windowReturns = trades.slice(Math.max(0, index - windowSize + 1), index + 1).map(getTradeReturn);
+    return {
+      label: getTradeDate(trade) || `Trade ${index + 1}`,
+      value: Number(calculateStandardDeviation(windowReturns).toFixed(2)),
+    };
+  });
+}
+
+function getDrawdownSeries(trades) {
+  let equity = 100;
+  let runningPeak = 100;
+
+  return trades.map((trade, index) => {
+    equity *= 1 + getTradeReturn(trade) / 100;
+    runningPeak = Math.max(runningPeak, equity);
+
+    return {
+      label: getTradeDate(trade) || `Trade ${index + 1}`,
+      value: Number((((equity - runningPeak) / runningPeak) * 100).toFixed(2)),
+    };
+  });
+}
+
+function getAverageReturnByPeriod(trades) {
+  const latestDate = trades.length > 0 ? new Date(`${getTradeDate(trades[trades.length - 1])}T00:00:00`) : new Date();
+  const periods = [
+    ["1M", 1],
+    ["3M", 3],
+    ["6M", 6],
+    ["1Y", 12],
+    ["All Time", null],
+  ];
+
+  return periods.map(([label, months]) => {
+    const periodTrades =
+      months === null
+        ? trades
+        : trades.filter((trade) => {
+            const startDate = new Date(latestDate);
+            startDate.setMonth(startDate.getMonth() - months);
+            return new Date(`${getTradeDate(trade)}T00:00:00`) >= startDate;
+          });
+    const average =
+      periodTrades.length > 0
+        ? periodTrades.reduce((sum, trade) => sum + getTradeReturn(trade), 0) / periodTrades.length
+        : 0;
+
+    return Number(average.toFixed(2));
+  });
+}
+
+function getTradeMetrics(backtestData) {
+  const trades = backtestData?.trades ?? backtestData?.tradeHistory ?? [];
+  const returns = trades.map(getTradeReturn);
+  const wins = returns.filter((value) => value > 0).length;
+  const losses = Math.max(0, trades.length - wins);
+  const winRate = trades.length > 0 ? (wins / trades.length) * 100 : 0;
+  const averageReturn = returns.length > 0 ? returns.reduce((sum, value) => sum + value, 0) / returns.length : 0;
+  const drawdownSeries = getDrawdownSeries(trades);
+  const maxDrawdown = drawdownSeries.length > 0 ? Math.min(...drawdownSeries.map((point) => point.value)) : 0;
+  const volatilitySeries = getRollingVolatilitySeries(trades);
+  const volatility = volatilitySeries.length > 0 ? volatilitySeries[volatilitySeries.length - 1].value : backtestData?.volatility ?? 0;
+
+  return {
+    trades,
+    wins,
+    losses,
+    winRate,
+    averageReturn,
+    volatility,
+    maxDrawdown,
+  };
+}
+
+function updateMetricCharts(backtestData) {
+  const { trades, wins, losses, winRate } = getTradeMetrics(backtestData);
+  const tradeFrequency = groupTradesByMonth(trades);
+  const volatilitySeries = getRollingVolatilitySeries(trades);
+  const drawdownSeries = getDrawdownSeries(trades);
+
+  return {
+    "Number of Trades": {
+      type: "bar",
+      labels: tradeFrequency.labels.length > 0 ? tradeFrequency.labels : ["No trades"],
+      data: tradeFrequency.data.length > 0 ? tradeFrequency.data : [0],
+      color: "#1d6dff",
+      axisSuffix: "",
+    },
+    "Win Rate": {
+      type: "doughnut",
+      labels: ["Wins", "Losses"],
+      data: trades.length > 0 ? [wins, losses] : [0, 0],
+      color: "#20e38a",
+      mutedColor: "#27364b",
+      centerText: trades.length > 0 ? `${winRate.toFixed(2)}%` : "-",
+      sideLabels: [
+        ["Wins", trades.length > 0 ? `${winRate.toFixed(2)}%` : "-"],
+        ["Losses", trades.length > 0 ? `${((losses / trades.length) * 100).toFixed(2)}%` : "-"],
+      ],
+    },
+    "Average Return": {
+      type: "bar",
+      indexAxis: "y",
+      labels: ["1M", "3M", "6M", "1Y", "All Time"],
+      data: getAverageReturnByPeriod(trades),
+      color: "#57df74",
+      axisSuffix: "%",
+    },
+    Volatility: {
+      type: "line",
+      labels: volatilitySeries.length > 0 ? volatilitySeries.map((point) => formatMiniChartDate(point.label)) : ["No trades"],
+      data: volatilitySeries.length > 0 ? volatilitySeries.map((point) => point.value) : [0],
+      color: "#f5d90a",
+      fill: true,
+      axisSuffix: "%",
+    },
+    "Maximum Drawdown": {
+      type: "line",
+      labels: drawdownSeries.length > 0 ? drawdownSeries.map((point) => formatMiniChartDate(point.label)) : ["No trades"],
+      data: drawdownSeries.length > 0 ? drawdownSeries.map((point) => point.value) : [0],
+      color: "#ff3b3b",
+      fill: true,
+      suggestedMax: 0,
+      axisSuffix: "%",
+    },
+  };
+}
+
 function App() {
   const [symbol, setSymbol] = useState("AAPL");
   const [shortPeriod, setShortPeriod] = useState(20);
@@ -97,11 +298,12 @@ function App() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  async function runBacktest(event) {
-    event.preventDefault();
+  async function fetchBacktest(selectedSymbol, selectedShortPeriod, selectedLongPeriod) {
     setError("");
+    setShortPeriod(selectedShortPeriod);
+    setLongPeriod(selectedLongPeriod);
 
-    if (Number(shortPeriod) >= Number(longPeriod)) {
+    if (selectedShortPeriod >= selectedLongPeriod) {
       setError("Short MA Period must be smaller than Long MA Period.");
       return;
     }
@@ -110,10 +312,10 @@ function App() {
 
     try {
       const params = new URLSearchParams({
-        shortPeriod: String(shortPeriod),
-        longPeriod: String(longPeriod),
+        shortPeriod: String(selectedShortPeriod),
+        longPeriod: String(selectedLongPeriod),
       });
-      const response = await fetch(`/api/backtest/${symbol}?${params}`);
+      const response = await fetch(`/api/backtest/${selectedSymbol}?${params}`);
 
       if (!response.ok) {
         throw new Error("Backend returned an error. Please check your CSV file or parameters.");
@@ -127,41 +329,144 @@ function App() {
     }
   }
 
+  useEffect(() => {
+    const strategyPreset = document.getElementById("strategyPreset");
+    const shortMa = document.getElementById("shortMa");
+    const longMa = document.getElementById("longMa");
+    const presetDesc = document.getElementById("presetDesc");
+
+    if (!strategyPreset || !shortMa || !longMa || !presetDesc) {
+      return undefined;
+    }
+
+    let isApplyingPreset = false;
+
+    function syncReactState() {
+      setShortPeriod(Number(shortMa.value));
+      setLongPeriod(Number(longMa.value));
+    }
+
+    function renderPresetDescription() {
+      const description = strategyPresetDescriptions[strategyPreset.value] ?? "";
+      presetDesc.textContent = description;
+      presetDesc.hidden = description.length === 0;
+    }
+
+    function validateLongMaOptions() {
+      const selectedShortValue = Number(shortMa.value);
+      let firstLegalValue = "";
+
+      Array.from(longMa.options).forEach((option) => {
+        const isDisabled = Number(option.value) <= selectedShortValue;
+        option.disabled = isDisabled;
+        option.style.color = isDisabled ? "#ccc" : "";
+
+        if (!isDisabled && firstLegalValue === "") {
+          firstLegalValue = option.value;
+        }
+      });
+
+      if (longMa.selectedOptions[0]?.disabled && firstLegalValue !== "") {
+        longMa.value = firstLegalValue;
+      }
+
+      syncReactState();
+    }
+
+    function applyPreset() {
+      const selectedPreset = strategyPreset.value;
+      const presetValues = strategyPresetValues[selectedPreset];
+
+      isApplyingPreset = true;
+
+      if (presetValues) {
+        shortMa.value = presetValues.shortMa;
+        longMa.value = presetValues.longMa;
+      }
+
+      renderPresetDescription();
+      validateLongMaOptions();
+      isApplyingPreset = false;
+    }
+
+    function switchToManual() {
+      if (!isApplyingPreset) {
+        strategyPreset.value = "custom";
+        renderPresetDescription();
+      }
+
+      validateLongMaOptions();
+    }
+
+    strategyPreset.addEventListener("change", applyPreset);
+    shortMa.addEventListener("change", switchToManual);
+    longMa.addEventListener("change", switchToManual);
+
+    applyPreset();
+
+    return () => {
+      strategyPreset.removeEventListener("change", applyPreset);
+      shortMa.removeEventListener("change", switchToManual);
+      longMa.removeEventListener("change", switchToManual);
+    };
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const selectedShortPeriod = Number(document.getElementById("shortMa")?.value ?? shortPeriod);
+      const selectedLongPeriod = Number(document.getElementById("longMa")?.value ?? longPeriod);
+      fetchBacktest(symbol, selectedShortPeriod, selectedLongPeriod);
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  async function runBacktest(event) {
+    event.preventDefault();
+
+    const selectedShortPeriod = Number(document.getElementById("shortMa")?.value ?? shortPeriod);
+    const selectedLongPeriod = Number(document.getElementById("longMa")?.value ?? longPeriod);
+
+    fetchBacktest(symbol, selectedShortPeriod, selectedLongPeriod);
+  }
+
   const selectedStock = stocks.find((stock) => stock.value === symbol) ?? stocks[0];
+  const derivedMetrics = useMemo(() => getTradeMetrics(result), [result]);
+  const metricChartSpecs = useMemo(() => updateMetricCharts(result), [result]);
   const metrics = [
     {
       label: "Number of Trades",
-      value: result?.numberOfTrades ?? "-",
+      value: result ? derivedMetrics.trades.length : "-",
       detail: "Total executed trades",
-      footer: "Total completed signals",
+      footer: "Shows the number of completed trades over time.",
       tone: "neutral",
     },
     {
       label: "Win Rate",
-      value: result ? formatPercentage(result.winRate) : "-",
-      detail: "Historical positive trades",
-      footer: "Behavioural Check: Avoid overconfidence bias",
+      value: result ? formatPercentage(Number(derivedMetrics.winRate.toFixed(2))) : "-",
+      detail: "Historical win rate",
+      footer: "Percentage of winning trades over time.",
       tone: "green",
     },
     {
       label: "Average Return",
-      value: result ? formatPercentage(result.averageReturn) : "-",
-      detail: "Average trade performance",
-      footer: "Mean return per trade",
+      value: result ? formatPercentage(Number(derivedMetrics.averageReturn.toFixed(2))) : "-",
+      detail: "Average return per trade",
+      footer: "Mean return of all completed trades over time.",
       tone: "green",
     },
     {
       label: "Volatility",
-      value: result ? formatPercentage(result.volatility) : "-",
+      value: result ? formatPercentage(Number(derivedMetrics.volatility.toFixed(2))) : "-",
       detail: "Historical price volatility",
-      footer: "Greater number = bigger swings",
+      footer: "Rolling 20-day standard deviation of returns.",
       tone: "yellow",
     },
     {
       label: "Maximum Drawdown",
-      value: result ? formatPercentage(result.maxDrawdown) : "-",
+      value: result ? formatPercentage(Number(derivedMetrics.maxDrawdown.toFixed(2))) : "-",
       detail: "Historical peak-to-trough decline",
-      footer: "Risk Warning: Large potential loss",
+      footer: "Largest percentage drop from a peak to a trough.",
       tone: "red",
     },
   ];
@@ -200,30 +505,42 @@ function App() {
             </div>
 
             <div className="form-group">
-              <label htmlFor="shortPeriod">Short MA Period</label>
-              <input
-                id="shortPeriod"
-                min="1"
-                type="number"
-                value={shortPeriod}
-                onChange={(event) => setShortPeriod(event.target.value)}
-              />
+              <label htmlFor="strategyPreset">Strategy Preset</label>
+              <select id="strategyPreset" defaultValue="custom">
+                <option value="custom">Manual (Custom Setup)</option>
+                <option value="5_20">5 / 20 (Aggressive Momentum)</option>
+                <option value="20_50">20 / 50 (Standard Swing)</option>
+                <option value="50_200">50 / 200 (Golden Cross)</option>
+                <option value="10_100">10 / 100 (Balanced Blend)</option>
+              </select>
             </div>
 
             <div className="form-group">
-              <label htmlFor="longPeriod">Long MA Period</label>
-              <input
-                id="longPeriod"
-                min="1"
-                type="number"
-                value={longPeriod}
-                onChange={(event) => setLongPeriod(event.target.value)}
-              />
+              <label htmlFor="shortMa">Short MA</label>
+              <select id="shortMa" defaultValue="20">
+                <option value="5">5 Days (1 Week)</option>
+                <option value="10">10 Days (2 Weeks)</option>
+                <option value="20">20 Days (1 Month)</option>
+                <option value="50">50 Days (2.5 Months)</option>
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="longMa">Long MA</label>
+              <select id="longMa" defaultValue="50">
+                <option value="20">20 Days (1 Month)</option>
+                <option value="50">50 Days (3 Months - US Style)</option>
+                <option value="60">60 Days (3 Months - Asia Style)</option>
+                <option value="100">100 Days (6 Months)</option>
+                <option value="200">200 Days (1 Year - Institutional Baseline)</option>
+              </select>
             </div>
 
             <button type="submit" disabled={isLoading}>
               {isLoading ? "Running..." : "Run Backtest"}
             </button>
+
+            <div id="presetDesc" className="preset-desc" hidden></div>
           </form>
         </section>
 
@@ -231,9 +548,11 @@ function App() {
 
         <section className="cards">
           {metrics.map((metric) => (
-            <MetricCard metric={metric} key={metric.label} />
+            <MetricCard chartSpec={metricChartSpecs[metric.label]} metric={metric} key={metric.label} />
           ))}
         </section>
+
+        <MovingAverageStrategyPanel />
 
         <section className="dashboard-grid">
           <section className="panel text-panel">
@@ -261,7 +580,7 @@ function App() {
   );
 }
 
-function MetricCard({ metric }) {
+function MetricCard({ chartSpec, metric }) {
   return (
     <article className={`card metric-${metric.tone}`}>
       <div className="metric-title">
@@ -269,12 +588,254 @@ function MetricCard({ metric }) {
         <span className="metric-menu">⋮</span>
       </div>
       <p>{metric.value}</p>
-      <div className="sparkline" aria-hidden="true">
-        <span></span>
-      </div>
+      <MetricChart chartSpec={chartSpec} />
       <h3>{metric.detail}</h3>
       <small>{metric.footer}</small>
     </article>
+  );
+}
+
+function MetricChart({ chartSpec }) {
+  const canvasRef = useRef(null);
+  const chartRef = useRef(null);
+
+  useEffect(() => {
+    if (!canvasRef.current || !chartSpec) {
+      return undefined;
+    }
+
+    if (chartRef.current) {
+      chartRef.current.destroy();
+      chartRef.current = null;
+    }
+
+    const context = canvasRef.current.getContext("2d");
+    const centerTextPlugin = {
+      id: "centerText",
+      afterDraw(chart) {
+        if (chartSpec.type !== "doughnut" || !chartSpec.centerText) {
+          return;
+        }
+
+        const { ctx, chartArea } = chart;
+        ctx.save();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "800 20px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(chartSpec.centerText, (chartArea.left + chartArea.right) / 2, (chartArea.top + chartArea.bottom) / 2 - 8);
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "700 12px Arial";
+        ctx.fillText("Win Rate", (chartArea.left + chartArea.right) / 2, (chartArea.top + chartArea.bottom) / 2 + 18);
+        ctx.restore();
+      },
+    };
+
+    const glowPlugin = {
+      id: "metricGlow",
+      beforeDatasetDraw(chart) {
+        chart.ctx.save();
+        chart.ctx.shadowColor = chartSpec.color;
+        chart.ctx.shadowBlur = chartSpec.type === "bar" ? 8 : 12;
+      },
+      afterDatasetDraw(chart) {
+        chart.ctx.restore();
+      },
+    };
+
+    chartRef.current = new Chart(context, {
+      type: chartSpec.type,
+      data: {
+        labels: chartSpec.labels,
+        datasets: [
+          {
+            data: chartSpec.data,
+            borderColor: chartSpec.color,
+            backgroundColor(chartContext) {
+              const { chart } = chartContext;
+              const { chartArea } = chart;
+
+              if (chartSpec.type === "doughnut") {
+                return [chartSpec.color, chartSpec.mutedColor];
+              }
+
+              if (chartSpec.type === "bar") {
+                return chartSpec.color;
+              }
+
+              if (!chartArea) {
+                return chartSpec.color;
+              }
+
+              const gradient = chart.ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+              gradient.addColorStop(0, `${chartSpec.color}88`);
+              gradient.addColorStop(0.6, `${chartSpec.color}28`);
+              gradient.addColorStop(1, `${chartSpec.color}00`);
+              return gradient;
+            },
+            borderWidth: chartSpec.type === "bar" ? 0 : 2,
+            borderRadius: chartSpec.type === "bar" ? 4 : 0,
+            barPercentage: chartSpec.indexAxis === "y" ? 0.7 : 0.55,
+            categoryPercentage: chartSpec.indexAxis === "y" ? 0.76 : 0.82,
+            cutout: chartSpec.type === "doughnut" ? "64%" : undefined,
+            fill: chartSpec.fill,
+            pointRadius: 0,
+            pointHoverRadius: 0,
+            tension: chartSpec.type === "line" ? 0.35 : 0,
+          },
+        ],
+      },
+      options: {
+        indexAxis: chartSpec.indexAxis,
+        responsive: true,
+        maintainAspectRatio: chartSpec.type === "doughnut",
+        animation: {
+          duration: 800,
+          easing: "easeOutQuart",
+        },
+        plugins: {
+          legend: {
+            display: false,
+          },
+          tooltip: {
+            enabled: false,
+          },
+        },
+        scales:
+          chartSpec.type === "doughnut"
+            ? {}
+            : {
+                x: {
+                  display: true,
+                  grid: {
+                    color: "rgba(148, 163, 184, 0.12)",
+                    display: chartSpec.indexAxis === "y" || chartSpec.type === "line",
+                  },
+                  ticks: {
+                    color: "#cbd5e1",
+                    callback(value) {
+                      if (chartSpec.indexAxis === "y") {
+                        return `${value}${chartSpec.axisSuffix ?? ""}`;
+                      }
+
+                      return this.getLabelForValue(value);
+                    },
+                    maxRotation: 0,
+                    autoSkip: true,
+                    maxTicksLimit: chartSpec.indexAxis === "y" ? 6 : 5,
+                    font: {
+                      size: 11,
+                    },
+                  },
+                },
+                y: {
+                  beginAtZero: chartSpec.type === "bar" && chartSpec.indexAxis !== "y",
+                  display: true,
+                  grid: {
+                    color: "rgba(148, 163, 184, 0.14)",
+                    drawBorder: false,
+                  },
+                  max: chartSpec.suggestedMax,
+                  ticks: {
+                    color: "#cbd5e1",
+                    callback(value) {
+                      if (chartSpec.indexAxis === "y") {
+                        return this.getLabelForValue(value);
+                      }
+
+                      return `${value}${chartSpec.axisSuffix ?? ""}`;
+                    },
+                    font: {
+                      size: 11,
+                    },
+                    maxTicksLimit: 6,
+                  },
+                },
+              },
+      },
+      plugins: [centerTextPlugin, glowPlugin],
+    });
+
+    return () => {
+      if (chartRef.current) {
+        chartRef.current.destroy();
+        chartRef.current = null;
+      }
+    };
+  }, [chartSpec]);
+
+  return (
+    <div className={`sparkline ${chartSpec?.type === "doughnut" ? "sparkline-donut" : ""}`} aria-hidden="true">
+      <canvas ref={canvasRef}></canvas>
+      {chartSpec?.sideLabels && (
+        <div className="donut-legend">
+          {chartSpec.sideLabels.map(([label, value]) => (
+            <span key={label}>
+              <i></i>
+              {label} {value}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MovingAverageStrategyPanel() {
+  return (
+    <section className="panel ma-panel">
+      <div className="ma-copy">
+        <span className="strategy-icon">⌁</span>
+        <div>
+          <h2>Moving Average Crossover Strategy</h2>
+          <p>
+            This strategy generates buy signals when the short-term moving average crosses above the long-term moving
+            average, and sell signals when it crosses below.
+          </p>
+          <div className="ma-tip">Short-term MA reacts faster; long-term MA is smoother.</div>
+        </div>
+      </div>
+      <div className="ma-illustration" aria-label="Moving average crossover illustration">
+        <div className="ma-chart-toolbar">
+          <span>
+            <i className="legend-price"></i>
+            Price
+          </span>
+          <span>
+            <i className="legend-short"></i>
+            Short-term MA
+          </span>
+          <span>
+            <i className="legend-long"></i>
+            Long-term MA
+          </span>
+        </div>
+        <svg viewBox="0 0 720 300" role="img">
+          <defs>
+            <linearGradient id="maGlow" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="#20e38a" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#20e38a" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path className="ma-grid" d="M36 48H684M36 102H684M36 156H684M36 210H684M36 264H684" />
+          <path className="ma-grid faint" d="M96 34V272M198 34V272M300 34V272M402 34V272M504 34V272M606 34V272" />
+          <path className="price-fill" d="M42 212L82 198L122 221L162 188L202 182L242 154L282 168L322 118L362 86L402 96L442 76L482 126L522 116L562 152L602 142L642 176L682 158V270H42Z" />
+          <path className="price-line" d="M42 212L82 198L122 221L162 188L202 182L242 154L282 168L322 118L362 86L402 96L442 76L482 126L522 116L562 152L602 142L642 176L682 158" />
+          <path className="short-line" d="M42 218C104 212 128 204 170 188C214 171 238 152 284 145C326 139 346 101 386 92C430 82 454 100 486 116C526 136 554 136 594 146C634 156 654 164 682 160" />
+          <path className="long-line" d="M42 226C118 220 164 205 222 184C282 162 326 142 378 126C426 112 468 112 514 124C574 138 626 154 682 170" />
+          <g className="buy-marker">
+            <circle cx="250" cy="158" r="11" />
+            <path d="M250 142V174M238 154L250 142L262 154" />
+            <text x="264" y="150">Buy signal</text>
+          </g>
+          <g className="sell-marker">
+            <circle cx="548" cy="138" r="11" />
+            <path d="M548 122V154M536 142L548 154L560 142" />
+            <text x="562" y="134">Sell signal</text>
+          </g>
+        </svg>
+      </div>
+    </section>
   );
 }
 
