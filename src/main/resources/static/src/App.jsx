@@ -253,6 +253,81 @@ function getTradeMetrics(backtestData) {
   };
 }
 
+function getSampleSizeInterpretation(completedTrades) {
+  if (completedTrades === 0) {
+    return {
+      label: "No completed trades",
+      tone: "none",
+      explanation:
+        "No completed trades were generated during the selected backtest period, so a win rate and other trade-based metrics cannot be calculated. This can happen when the selected date range is too short or when the moving average signals did not complete a full buy-sell cycle within the selected window. Historical results cannot be interpreted from zero completed trades. Consider using a longer time period or adjusting parameters to capture more complete signal cycles.",
+      warnings: [
+        ["Insufficient evidence:", "No completed trades means the strategy outcome cannot yet be evaluated."],
+        ["Premature judgment:", "Avoid concluding that the strategy is good or bad from an empty result."],
+        ["Data-range limitation:", "A narrow date range may fail to capture a full signal cycle."],
+        ["Need for broader context:", "You may need a longer period or different parameter settings before interpreting performance."],
+      ],
+    };
+  }
+
+  if (completedTrades <= 5) {
+    return {
+      label: "Very small sample",
+      tone: "very-small",
+      explanation:
+        "Because this result is drawn from very few completed trades, it should be interpreted with caution. A small change in trade outcomes could significantly change the win rate. Historical results do not guarantee future performance.",
+      warnings: [
+        ["Overconfidence bias:", "A high win rate based on only a few trades may create a false sense of reliability."],
+        ["Small sample bias:", "The result may not represent the strategy's longer-term behaviour."],
+        ["Recency bias:", "Recent winning trades may be overemphasised."],
+        ["Confirmation bias:", "Users may focus on the high win rate while ignoring uncertainty and risk."],
+      ],
+    };
+  }
+
+  if (completedTrades <= 15) {
+    return {
+      label: "Small sample",
+      tone: "small",
+      explanation:
+        "This result is based on a limited number of completed trades, so it provides some insight but may still be unstable. More trades would be needed to judge the strategy more confidently. Historical results do not guarantee future performance.",
+      warnings: [
+        ["Overconfidence risk:", "A reasonable win rate may still be misleading with limited trade history."],
+        ["Anchoring bias:", "Users may anchor on the percentage and ignore sample size."],
+        ["Outcome bias:", "A few recent wins may lead users to overestimate strategy quality."],
+        ["Neglect of downside risk:", "Win rate alone does not capture drawdown or loss size."],
+      ],
+    };
+  }
+
+  if (completedTrades <= 30) {
+    return {
+      label: "Moderate sample",
+      tone: "moderate",
+      explanation:
+        "This sample is more informative and offers a clearer view of the strategy's historical behaviour. However, it still reflects only past market conditions and should not be treated as a prediction. Historical results do not guarantee future performance.",
+      warnings: [
+        ["Representativeness bias:", "Users may assume the past sample fully represents future market behaviour."],
+        ["Overgeneralisation:", "A moderate historical edge does not guarantee persistence."],
+        ["Hindsight bias:", "After seeing the result, users may believe the outcome was more predictable than it really was."],
+        ["Underestimation of uncertainty:", "Even a moderate sample still contains noise and regime-specific effects."],
+      ],
+    };
+  }
+
+  return {
+    label: "Larger sample",
+    tone: "larger",
+    explanation:
+      "This estimate is based on a larger number of completed trades and therefore provides a more stable historical indication of strategy performance. However, it remains a historical measure and should not be interpreted as a guarantee of future results.",
+    warnings: [
+      ["False certainty:", "A larger sample can feel more convincing, but it still cannot eliminate future uncertainty."],
+      ["Confirmation bias:", "Users may selectively focus on familiar patterns that seem validated by a larger sample."],
+      ["Base-rate neglect:", "Broader market conditions and benchmark context should not be ignored."],
+      ["Overreliance on one metric:", "Win rate should still be considered alongside return, volatility, and drawdown."],
+    ],
+  };
+}
+
 function updateMetricCharts(backtestData) {
   const { trades, wins, losses, winRate } = getTradeMetrics(backtestData);
   const tradeFrequency = groupTradesByMonth(trades);
@@ -271,12 +346,12 @@ function updateMetricCharts(backtestData) {
       type: "doughnut",
       labels: ["Wins", "Losses"],
       data: trades.length > 0 ? [wins, losses] : [0, 0],
-      color: "#20e38a",
-      mutedColor: "#27364b",
+      color: "#ff2d55",
+      mutedColor: "#20e38a",
       centerText: trades.length > 0 ? `${winRate.toFixed(2)}%` : "-",
       sideLabels: [
-        ["Wins", trades.length > 0 ? `${winRate.toFixed(2)}%` : "-"],
-        ["Losses", trades.length > 0 ? `${((losses / trades.length) * 100).toFixed(2)}%` : "-"],
+        ["Wins", trades.length > 0 ? wins : "-"],
+        ["Losses", trades.length > 0 ? losses : "-"],
       ],
     },
     "Average Return": {
@@ -543,14 +618,22 @@ function App() {
   const selectedStock = stocks.find((stock) => stock.value === symbol) ?? stocks[0];
   const derivedMetrics = useMemo(() => getTradeMetrics(result), [result]);
   const metricChartSpecs = useMemo(() => updateMetricCharts(result), [result]);
+  const sampleSizeInterpretation = useMemo(
+    () => getSampleSizeInterpretation(derivedMetrics.trades.length),
+    [derivedMetrics.trades.length]
+  );
   const appliedStartDate = result?.startDate ?? startDate;
   const appliedEndDate = result?.endDate ?? endDate;
   const tradeDateCopy = appliedStartDate && appliedEndDate ? `${appliedStartDate} and ${appliedEndDate}` : "the selected range";
   const tradeDateRangeCopy = appliedStartDate && appliedEndDate ? `${appliedStartDate} to ${appliedEndDate}` : "the selected range";
+  const formattedWinRate = result ? formatPercentage(Number(derivedMetrics.winRate.toFixed(2))) : "-";
+  const sampleSizeCopy = result
+    ? `The current win rate is ${formattedWinRate}, based on ${derivedMetrics.wins} winning trades out of ${derivedMetrics.trades.length} completed trades. ${sampleSizeInterpretation.explanation} Historical results do not guarantee future performance.`
+    : "Run a backtest to generate a plain-language explanation of the moving average strategy results.";
   const metrics = [
     {
       label: "Trade Activity",
-      value: result ? result.numberOfTrades ?? derivedMetrics.trades.length : "-",
+      value: result ? derivedMetrics.trades.length : "-",
       subtitle: `Based on completed trades between ${tradeDateCopy}`,
       valueDetail: `Completed trades from ${tradeDateRangeCopy}`,
       chartTitle: "Monthly trade frequency",
@@ -559,9 +642,10 @@ function App() {
     },
     {
       label: "Win Rate",
-      value: result ? formatPercentage(Number(derivedMetrics.winRate.toFixed(2))) : "-",
+      value: formattedWinRate,
+      summary: result ? `${derivedMetrics.wins} Wins / ${derivedMetrics.trades.length} Trades` : "-",
       detail: "Historical win rate",
-      footer: "Percentage of winning trades over time.",
+      footer: "Percentage of profitable completed trades in the selected backtest period.",
       tone: "green",
     },
     {
@@ -718,21 +802,42 @@ function App() {
         <MovingAverageStrategyPanel />
 
         <section className="dashboard-grid">
-          <section className="panel text-panel">
+          <section className="panel text-panel plain-panel">
             <h2>Plain Language Explanation</h2>
-            <p className="explanation">
-              {result?.explanation ??
-                "Run a backtest to generate a plain-language explanation of the moving average strategy results."}
-            </p>
+            {result && (
+              <span className={`sample-size-label sample-size-${sampleSizeInterpretation.tone}`}>
+                {sampleSizeInterpretation.label}
+              </span>
+            )}
+            <p className="explanation">{sampleSizeCopy}</p>
+            {result && (
+              <div className="sample-size-note">
+                Completed trades used in calculation: <strong>{derivedMetrics.trades.length}</strong>
+              </div>
+            )}
           </section>
 
           <CandlestickChart symbol={symbol} />
 
-          <section className="panel text-panel">
+          <section className="panel text-panel warning-panel">
             <h2>Behavioural Finance Risk Warnings</h2>
+            {result && (
+              <span className={`sample-size-label warning-label sample-size-${sampleSizeInterpretation.tone}`}>
+                {sampleSizeInterpretation.label}
+              </span>
+            )}
             <div className="warning">
-              {result?.warning ??
-                "Run a backtest to review behavioural risk warnings for the selected stock and moving average periods."}
+              {result ? (
+                <ul>
+                  {sampleSizeInterpretation.warnings.map(([title, body]) => (
+                    <li key={title}>
+                      <strong>{title}</strong> {body}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                "Run a backtest to review behavioural risk warnings for the selected stock and moving average periods."
+              )}
             </div>
           </section>
         </section>
@@ -745,15 +850,17 @@ function App() {
 
 function MetricCard({ chartSpec, metric }) {
   const isTradeActivity = metric.label === "Trade Activity";
+  const isWinRate = metric.label === "Win Rate";
 
   return (
-    <article className={`card metric-${metric.tone}`}>
+    <article className={`card metric-${metric.tone}${isWinRate ? " win-rate-card" : ""}`}>
       <div className="metric-title">
         <span>{metric.label}</span>
         <span className="metric-menu">⋮</span>
       </div>
       {isTradeActivity && <span className="metric-subtitle">{metric.subtitle}</span>}
       <p>{metric.value}</p>
+      {isWinRate && <span className="metric-win-summary">{metric.summary}</span>}
       {isTradeActivity && <span className="metric-value-detail">{metric.valueDetail}</span>}
       {isTradeActivity && <span className="metric-chart-title">{metric.chartTitle}</span>}
       <MetricChart chartSpec={chartSpec} />
@@ -793,12 +900,12 @@ function MetricChart({ chartSpec }) {
         const { ctx, chartArea } = chart;
         ctx.save();
         ctx.fillStyle = "#ffffff";
-        ctx.font = "800 20px Arial";
+        ctx.font = "900 22px Arial";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(chartSpec.centerText, (chartArea.left + chartArea.right) / 2, (chartArea.top + chartArea.bottom) / 2 - 8);
         ctx.fillStyle = "#cbd5e1";
-        ctx.font = "700 12px Arial";
+        ctx.font = "800 13px Arial";
         ctx.fillText("Win Rate", (chartArea.left + chartArea.right) / 2, (chartArea.top + chartArea.bottom) / 2 + 18);
         ctx.restore();
       },
@@ -823,7 +930,7 @@ function MetricChart({ chartSpec }) {
         datasets: [
           {
             data: chartSpec.data,
-            borderColor: chartSpec.color,
+            borderColor: chartSpec.type === "doughnut" ? [chartSpec.color, chartSpec.mutedColor] : chartSpec.color,
             backgroundColor(chartContext) {
               const { chart } = chartContext;
               const { chartArea } = chart;
@@ -1477,7 +1584,9 @@ function TradeTable({ trades }) {
                 <td>{formatFixed(trade.buyPrice)}</td>
                 <td>{formatFixed(trade.sellPrice)}</td>
                 <td>{trade.holdingDays}</td>
-                <td>{formatFixed(trade.returnPercentage)}%</td>
+                <td className={trade.returnPercentage >= 0 ? "trade-return-positive" : "trade-return-negative"}>
+                  {formatFixed(trade.returnPercentage)}%
+                </td>
               </tr>
             ))}
           </tbody>
