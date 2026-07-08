@@ -1,6 +1,7 @@
 package com.stock.demo.model;
 
 import java.util.List;
+import java.time.LocalDate;
 
 public class BacktestResult {
 
@@ -12,6 +13,8 @@ public class BacktestResult {
     private final double volatility;
     private final double maxDrawdown;
     private final int numberOfTrades;
+    private final LocalDate startDate;
+    private final LocalDate endDate;
     private final List<Trade> trades;
     private final String explanation;
     private final String warning;
@@ -24,6 +27,8 @@ public class BacktestResult {
                           double volatility,
                           double maxDrawdown,
                           int numberOfTrades,
+                          LocalDate startDate,
+                          LocalDate endDate,
                           List<Trade> trades,
                           String explanation,
                           String warning) {
@@ -35,6 +40,8 @@ public class BacktestResult {
         this.volatility = volatility;
         this.maxDrawdown = maxDrawdown;
         this.numberOfTrades = numberOfTrades;
+        this.startDate = startDate;
+        this.endDate = endDate;
         this.trades = trades;
         this.explanation = explanation;
         this.warning = warning;
@@ -70,6 +77,14 @@ public class BacktestResult {
 
     public int getNumberOfTrades() {
         return numberOfTrades;
+    }
+
+    public LocalDate getStartDate() {
+        return startDate;
+    }
+
+    public LocalDate getEndDate() {
+        return endDate;
     }
 
     public List<Trade> getTrades() {

@@ -4,12 +4,16 @@ import com.stock.demo.model.BacktestResult;
 import com.stock.demo.model.StockData;
 import com.stock.demo.service.BacktestingService;
 import com.stock.demo.service.CsvLoader;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -28,9 +32,11 @@ public class BacktestController {
     public BacktestResult runBacktest(
             @PathVariable String symbol,
             @RequestParam(defaultValue = "20") int shortPeriod,
-            @RequestParam(defaultValue = "50") int longPeriod) {
+            @RequestParam(defaultValue = "50") int longPeriod,
+            @RequestParam(required = false) LocalDate startDate,
+            @RequestParam(required = false) LocalDate endDate) {
 
-        return backtestingService.runBacktest(symbol, shortPeriod, longPeriod);
+        return backtestingService.runBacktest(symbol, shortPeriod, longPeriod, startDate, endDate);
     }
 
     @GetMapping("/api/stocks/{symbol}/prices")
@@ -42,5 +48,10 @@ public class BacktestController {
     @GetMapping("/api/health")
     public String healthCheck() {
         return "Stock Decision-Support System backend is running.";
+    }
+
+    @ExceptionHandler({IllegalArgumentException.class, RuntimeException.class})
+    public ResponseEntity<String> handleBacktestError(RuntimeException exception) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(exception.getMessage());
     }
 }

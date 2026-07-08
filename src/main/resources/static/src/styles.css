@@ -119,10 +119,10 @@ body {
 .form-row {
   display: grid;
   grid-template-areas:
-    "stock short long"
-    "preset preset run"
-    "desc desc desc";
-  grid-template-columns: 1fr 1.1fr 1.1fr;
+    "stock stock short short long long"
+    "preset preset start end quick run"
+    "desc desc desc desc desc desc";
+  grid-template-columns: minmax(160px, 1fr) minmax(160px, 1fr) minmax(140px, 0.8fr) minmax(140px, 0.8fr) minmax(220px, 0.92fr) minmax(160px, 0.78fr);
   gap: 12px;
   align-items: end;
   width: 100%;
@@ -146,6 +146,18 @@ body {
 
 .form-group:has(#symbol) {
   grid-area: stock;
+}
+
+.form-group:has(#startDate) {
+  grid-area: start;
+}
+
+.form-group:has(#endDate) {
+  grid-area: end;
+}
+
+.quick-range-group {
+  grid-area: quick;
 }
 
 .form-group:has(#shortMa) {
@@ -223,6 +235,32 @@ button:hover:not(:disabled) {
 button:disabled {
   cursor: wait;
   opacity: 0.75;
+}
+
+.date-range-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.date-range-buttons button {
+  min-height: 38px;
+  padding: 8px 10px;
+  border-color: #334155;
+  color: #cbd5e1;
+  background: #101826;
+}
+
+.date-range-buttons button:hover:not(:disabled) {
+  border-color: #60a5fa;
+  color: #ffffff;
+  background: #1d4ed8;
+}
+
+.date-range-buttons button.active {
+  border-color: #60a5fa;
+  color: #ffffff;
+  background: #2563eb;
 }
 
 .error {
@@ -406,6 +444,37 @@ button:disabled {
 .metric-neutral {
   border-color: rgba(29, 109, 255, 0.56);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 0 0 1px rgba(29, 109, 255, 0.16), 0 18px 34px rgba(0, 0, 0, 0.22);
+}
+
+.metric-neutral .metric-title {
+  margin-bottom: 6px;
+}
+
+.metric-subtitle,
+.metric-value-detail,
+.metric-chart-title {
+  position: relative;
+  z-index: 1;
+  color: #dbe4f0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.metric-subtitle {
+  max-width: 28ch;
+  margin-bottom: 16px;
+  color: #cbd5e1;
+}
+
+.metric-value-detail {
+  max-width: 26ch;
+  margin: 0 0 18px;
+}
+
+.metric-chart-title {
+  margin-bottom: 8px;
+  color: #f8fafc;
 }
 
 .dashboard-grid {
@@ -783,6 +852,8 @@ th {
     grid-template-areas:
       "stock short"
       "long preset"
+      "start end"
+      "quick quick"
       "run run"
       "desc desc";
     grid-template-columns: 1fr 1fr;
@@ -834,6 +905,9 @@ th {
       "short"
       "long"
       "preset"
+      "start"
+      "end"
+      "quick"
       "run"
       "desc";
     grid-template-columns: 1fr;

@@ -5,6 +5,7 @@ import com.stock.demo.model.StockData;
 import com.stock.demo.model.Trade;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,15 +28,24 @@ public class BacktestingService {
     }
 
     public BacktestResult runBacktest(String symbol, int shortPeriod, int longPeriod) {
+        return runBacktest(symbol, shortPeriod, longPeriod, null, null);
+    }
+
+    public BacktestResult runBacktest(String symbol, int shortPeriod, int longPeriod, LocalDate startDate, LocalDate endDate) {
         validatePeriods(shortPeriod, longPeriod);
 
         String cleanedSymbol = symbol.toUpperCase();
         String filename = cleanedSymbol + ".csv";
 
-        List<StockData> stockDataList = csvLoader.loadStockData(filename);
+        List<StockData> allStockData = csvLoader.loadStockData(filename);
+        validateDateRange(startDate, endDate, allStockData);
+
+        LocalDate appliedStartDate = startDate != null ? startDate : allStockData.get(0).getDate();
+        LocalDate appliedEndDate = endDate != null ? endDate : allStockData.get(allStockData.size() - 1).getDate();
+        List<StockData> stockDataList = filterStockDataByDateRange(allStockData, appliedStartDate, appliedEndDate);
 
         if (stockDataList.size() < longPeriod) {
-            throw new RuntimeException("Not enough stock data for the selected moving average periods.");
+            throw new RuntimeException("The selected date range is too short for the selected long moving average period.");
         }
 
         List<Double> shortMovingAverage =
@@ -79,6 +89,8 @@ public class BacktestingService {
                 volatility,
                 maxDrawdown,
                 trades.size(),
+                appliedStartDate,
+                appliedEndDate,
                 trades,
                 explanation,
                 warning
@@ -156,5 +168,37 @@ public class BacktestingService {
         if (shortPeriod >= longPeriod) {
             throw new IllegalArgumentException("Short moving average period must be smaller than long moving average period.");
         }
+    }
+
+    private void validateDateRange(LocalDate startDate, LocalDate endDate, List<StockData> stockDataList) {
+        if (stockDataList == null || stockDataList.isEmpty()) {
+            throw new RuntimeException("No stock data is available for the selected symbol.");
+        }
+
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            throw new IllegalArgumentException("Start date must be on or before end date.");
+        }
+
+        LocalDate earliestDate = stockDataList.get(0).getDate();
+        LocalDate latestDate = stockDataList.get(stockDataList.size() - 1).getDate();
+
+        if (startDate != null && startDate.isBefore(earliestDate)) {
+            throw new IllegalArgumentException("Start date must be within the available CSV date range.");
+        }
+
+        if (endDate != null && endDate.isAfter(latestDate)) {
+            throw new IllegalArgumentException("End date must be within the available CSV date range.");
+        }
+    }
+
+    private List<StockData> filterStockDataByDateRange(List<StockData> stockDataList, LocalDate startDate, LocalDate endDate) {
+        if (startDate == null && endDate == null) {
+            return stockDataList;
+        }
+
+        return stockDataList.stream()
+                .filter(stockData -> startDate == null || !stockData.getDate().isBefore(startDate))
+                .filter(stockData -> endDate == null || !stockData.getDate().isAfter(endDate))
+                .toList();
     }
 }

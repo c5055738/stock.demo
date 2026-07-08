@@ -45,6 +45,13 @@ const strategyPresetValues = {
   "10_100": { shortMa: "10", longMa: "100" },
 };
 
+const dateQuickRanges = [
+  { value: "1Y", label: "1Y", years: 1 },
+  { value: "3Y", label: "3Y", years: 3 },
+  { value: "5Y", label: "5Y", years: 5 },
+  { value: "MAX", label: "Max", years: null },
+];
+
 function formatPercentage(value) {
   return value === undefined || value === null ? "-" : `${value}%`;
 }
@@ -83,6 +90,16 @@ function formatMiniChartDate(value) {
   }
 
   return date.toLocaleString("en-US", { month: "short", year: "2-digit" });
+}
+
+function formatDateInput(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function subtractYears(dateValue, years) {
+  const date = new Date(`${dateValue}T00:00:00`);
+  date.setFullYear(date.getFullYear() - years);
+  return formatDateInput(date);
 }
 
 function subtractRange(date, range) {
@@ -243,7 +260,7 @@ function updateMetricCharts(backtestData) {
   const drawdownSeries = getDrawdownSeries(trades);
 
   return {
-    "Number of Trades": {
+    "Trade Activity": {
       type: "bar",
       labels: tradeFrequency.labels.length > 0 ? tradeFrequency.labels : ["No trades"],
       data: tradeFrequency.data.length > 0 ? tradeFrequency.data : [0],
@@ -297,14 +314,32 @@ function App() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [dateBounds, setDateBounds] = useState({ min: "", max: "" });
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [activeDateRange, setActiveDateRange] = useState("MAX");
 
-  async function fetchBacktest(selectedSymbol, selectedShortPeriod, selectedLongPeriod) {
+  async function fetchBacktest(selectedSymbol, selectedShortPeriod, selectedLongPeriod, selectedStartDate, selectedEndDate) {
     setError("");
     setShortPeriod(selectedShortPeriod);
     setLongPeriod(selectedLongPeriod);
 
     if (selectedShortPeriod >= selectedLongPeriod) {
       setError("Short MA Period must be smaller than Long MA Period.");
+      return;
+    }
+
+    if (selectedStartDate && selectedEndDate && selectedStartDate > selectedEndDate) {
+      setError("Start Date must be on or before End Date.");
+      return;
+    }
+
+    if (
+      dateBounds.min &&
+      dateBounds.max &&
+      ((selectedStartDate && selectedStartDate < dateBounds.min) || (selectedEndDate && selectedEndDate > dateBounds.max))
+    ) {
+      setError("Start Date and End Date must be within the available CSV date range.");
       return;
     }
 
@@ -315,10 +350,20 @@ function App() {
         shortPeriod: String(selectedShortPeriod),
         longPeriod: String(selectedLongPeriod),
       });
+
+      if (selectedStartDate) {
+        params.set("startDate", selectedStartDate);
+      }
+
+      if (selectedEndDate) {
+        params.set("endDate", selectedEndDate);
+      }
+
       const response = await fetch(`/api/backtest/${selectedSymbol}?${params}`);
 
       if (!response.ok) {
-        throw new Error("Backend returned an error. Please check your CSV file or parameters.");
+        const message = await response.text();
+        throw new Error(message || "Backend returned an error. Please check your CSV file or parameters.");
       }
 
       setResult(await response.json());
@@ -412,14 +457,79 @@ function App() {
   }, []);
 
   useEffect(() => {
+    let isMounted = true;
+
+    async function fetchDateBounds() {
+      setDateBounds({ min: "", max: "" });
+      setStartDate("");
+      setEndDate("");
+      setResult(null);
+
+      try {
+        const response = await fetch(`/api/stocks/${symbol}/prices`);
+
+        if (!response.ok) {
+          throw new Error("Could not load available date range for this stock.");
+        }
+
+        const prices = await response.json();
+        const firstDate = prices[0]?.date ?? "";
+        const lastDate = prices[prices.length - 1]?.date ?? "";
+
+        if (isMounted) {
+          setDateBounds({ min: firstDate, max: lastDate });
+          setStartDate(firstDate);
+          setEndDate(lastDate);
+          setActiveDateRange("MAX");
+        }
+      } catch (dateError) {
+        if (isMounted) {
+          setError(dateError.message);
+          setDateBounds({ min: "", max: "" });
+          setStartDate("");
+          setEndDate("");
+        }
+      }
+    }
+
+    fetchDateBounds();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [symbol]);
+
+  useEffect(() => {
+    if (!startDate || !endDate || !dateBounds.min || !dateBounds.max) {
+      return undefined;
+    }
+
+    if (startDate < dateBounds.min || endDate > dateBounds.max) {
+      return undefined;
+    }
+
     const timer = window.setTimeout(() => {
       const selectedShortPeriod = Number(document.getElementById("shortMa")?.value ?? shortPeriod);
       const selectedLongPeriod = Number(document.getElementById("longMa")?.value ?? longPeriod);
-      fetchBacktest(symbol, selectedShortPeriod, selectedLongPeriod);
+      fetchBacktest(symbol, selectedShortPeriod, selectedLongPeriod, startDate, endDate);
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [symbol, shortPeriod, longPeriod, startDate, endDate, dateBounds.min, dateBounds.max]);
+
+  function applyQuickDateRange(range) {
+    setActiveDateRange(range.value);
+
+    if (range.value === "MAX") {
+      setStartDate(dateBounds.min);
+      setEndDate(dateBounds.max);
+      return;
+    }
+
+    const rangedStartDate = subtractYears(dateBounds.max, range.years);
+    setStartDate(rangedStartDate < dateBounds.min ? dateBounds.min : rangedStartDate);
+    setEndDate(dateBounds.max);
+  }
 
   async function runBacktest(event) {
     event.preventDefault();
@@ -427,18 +537,24 @@ function App() {
     const selectedShortPeriod = Number(document.getElementById("shortMa")?.value ?? shortPeriod);
     const selectedLongPeriod = Number(document.getElementById("longMa")?.value ?? longPeriod);
 
-    fetchBacktest(symbol, selectedShortPeriod, selectedLongPeriod);
+    fetchBacktest(symbol, selectedShortPeriod, selectedLongPeriod, startDate, endDate);
   }
 
   const selectedStock = stocks.find((stock) => stock.value === symbol) ?? stocks[0];
   const derivedMetrics = useMemo(() => getTradeMetrics(result), [result]);
   const metricChartSpecs = useMemo(() => updateMetricCharts(result), [result]);
+  const appliedStartDate = result?.startDate ?? startDate;
+  const appliedEndDate = result?.endDate ?? endDate;
+  const tradeDateCopy = appliedStartDate && appliedEndDate ? `${appliedStartDate} and ${appliedEndDate}` : "the selected range";
+  const tradeDateRangeCopy = appliedStartDate && appliedEndDate ? `${appliedStartDate} to ${appliedEndDate}` : "the selected range";
   const metrics = [
     {
-      label: "Number of Trades",
-      value: result ? derivedMetrics.trades.length : "-",
-      detail: "Total executed trades",
-      footer: "Shows the number of completed trades over time.",
+      label: "Trade Activity",
+      value: result ? result.numberOfTrades ?? derivedMetrics.trades.length : "-",
+      subtitle: `Based on completed trades between ${tradeDateCopy}`,
+      valueDetail: `Completed trades from ${tradeDateRangeCopy}`,
+      chartTitle: "Monthly trade frequency",
+      footer: "Counts the number of completed buy-sell trades generated during the selected backtest period.",
       tone: "neutral",
     },
     {
@@ -536,7 +652,54 @@ function App() {
               </select>
             </div>
 
-            <button type="submit" disabled={isLoading}>
+            <div className="form-group">
+              <label htmlFor="startDate">Start Date</label>
+              <input
+                id="startDate"
+                max={endDate || dateBounds.max}
+                min={dateBounds.min}
+                type="date"
+                value={startDate}
+                onChange={(event) => {
+                  setStartDate(event.target.value);
+                  setActiveDateRange("CUSTOM");
+                }}
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="endDate">End Date</label>
+              <input
+                id="endDate"
+                max={dateBounds.max}
+                min={startDate || dateBounds.min}
+                type="date"
+                value={endDate}
+                onChange={(event) => {
+                  setEndDate(event.target.value);
+                  setActiveDateRange("CUSTOM");
+                }}
+              />
+            </div>
+
+            <div className="form-group quick-range-group">
+              <label>Quick Range</label>
+              <div className="date-range-buttons" aria-label="Date custom range preset shortcuts">
+                {dateQuickRanges.map((range) => (
+                  <button
+                    className={activeDateRange === range.value ? "active" : ""}
+                    disabled={!dateBounds.min || !dateBounds.max}
+                    key={range.value}
+                    type="button"
+                    onClick={() => applyQuickDateRange(range)}
+                  >
+                    {range.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button type="submit" disabled={isLoading || !startDate || !endDate}>
               {isLoading ? "Running..." : "Run Backtest"}
             </button>
 
@@ -581,16 +744,26 @@ function App() {
 }
 
 function MetricCard({ chartSpec, metric }) {
+  const isTradeActivity = metric.label === "Trade Activity";
+
   return (
     <article className={`card metric-${metric.tone}`}>
       <div className="metric-title">
         <span>{metric.label}</span>
         <span className="metric-menu">⋮</span>
       </div>
+      {isTradeActivity && <span className="metric-subtitle">{metric.subtitle}</span>}
       <p>{metric.value}</p>
+      {isTradeActivity && <span className="metric-value-detail">{metric.valueDetail}</span>}
+      {isTradeActivity && <span className="metric-chart-title">{metric.chartTitle}</span>}
       <MetricChart chartSpec={chartSpec} />
-      <h3>{metric.detail}</h3>
-      <small>{metric.footer}</small>
+      {isTradeActivity && <small>{metric.footer}</small>}
+      {!isTradeActivity && (
+        <>
+          <h3>{metric.detail}</h3>
+          <small>{metric.footer}</small>
+        </>
+      )}
     </article>
   );
 }
