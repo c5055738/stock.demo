@@ -2,6 +2,7 @@ package com.stock.demo.service;
 
 import com.stock.demo.model.BacktestResult;
 import com.stock.demo.model.StockData;
+import com.stock.demo.model.StrategyPerformanceMetrics;
 import com.stock.demo.model.Trade;
 import org.springframework.stereotype.Service;
 
@@ -16,15 +17,18 @@ public class BacktestingService {
     private final MovingAverageCalculator movingAverageCalculator;
     private final RiskAnalysisService riskAnalysisService;
     private final ExplanationService explanationService;
+    private final StrategyPerformanceCalculator strategyPerformanceCalculator;
 
     public BacktestingService(CsvLoader csvLoader,
                               MovingAverageCalculator movingAverageCalculator,
                               RiskAnalysisService riskAnalysisService,
-                              ExplanationService explanationService) {
+                              ExplanationService explanationService,
+                              StrategyPerformanceCalculator strategyPerformanceCalculator) {
         this.csvLoader = csvLoader;
         this.movingAverageCalculator = movingAverageCalculator;
         this.riskAnalysisService = riskAnalysisService;
         this.explanationService = explanationService;
+        this.strategyPerformanceCalculator = strategyPerformanceCalculator;
     }
 
     public BacktestResult runBacktest(String symbol, int shortPeriod, int longPeriod) {
@@ -55,40 +59,22 @@ public class BacktestingService {
                 movingAverageCalculator.calculateMovingAverage(stockDataList, longPeriod);
 
         List<Trade> trades = generateTrades(stockDataList, shortMovingAverage, longMovingAverage);
-
-        double winRate = riskAnalysisService.calculateWinRate(trades);
-        double averageReturn = riskAnalysisService.calculateAverageReturn(trades);
-        double volatility = riskAnalysisService.calculateVolatility(stockDataList);
-        double maxDrawdown = riskAnalysisService.calculateMaxDrawdown(stockDataList);
+        StrategyPerformanceMetrics metrics = strategyPerformanceCalculator.calculate(stockDataList, trades);
 
         String explanation = explanationService.generateExplanation(
                 cleanedSymbol,
                 shortPeriod,
                 longPeriod,
-                winRate,
-                averageReturn,
-                volatility,
-                maxDrawdown,
-                trades.size()
+                metrics
         );
 
-        String warning = explanationService.generateBehaviouralWarning(
-                winRate,
-                averageReturn,
-                volatility,
-                maxDrawdown,
-                trades.size()
-        );
+        String warning = riskAnalysisService.generateBehaviouralWarning(metrics);
 
         return new BacktestResult(
                 cleanedSymbol,
                 shortPeriod,
                 longPeriod,
-                winRate,
-                averageReturn,
-                volatility,
-                maxDrawdown,
-                trades.size(),
+                metrics,
                 appliedStartDate,
                 appliedEndDate,
                 trades,
@@ -97,9 +83,9 @@ public class BacktestingService {
         );
     }
 
-    private List<Trade> generateTrades(List<StockData> stockDataList,
-                                       List<Double> shortMovingAverage,
-                                       List<Double> longMovingAverage) {
+    List<Trade> generateTrades(List<StockData> stockDataList,
+                               List<Double> shortMovingAverage,
+                               List<Double> longMovingAverage) {
 
         List<Trade> trades = new ArrayList<>();
 
@@ -139,21 +125,6 @@ public class BacktestingService {
 
                 holding = false;
                 buyData = null;
-            }
-        }
-
-        if (holding && buyData != null) {
-            StockData lastData = stockDataList.get(stockDataList.size() - 1);
-
-            if (lastData.getDate().isAfter(buyData.getDate())) {
-                Trade finalTrade = new Trade(
-                        buyData.getDate(),
-                        lastData.getDate(),
-                        buyData.getClose(),
-                        lastData.getClose()
-                );
-
-                trades.add(finalTrade);
             }
         }
 

@@ -1,13 +1,3 @@
-export function calculateStandardDeviation(values) {
-  if (values.length === 0) {
-    return 0;
-  }
-
-  const average = values.reduce((sum, value) => sum + value, 0) / values.length;
-  const variance = values.reduce((sum, value) => sum + (value - average) ** 2, 0) / values.length;
-  return Math.sqrt(variance);
-}
-
 export function getTradeDate(trade) {
   return trade.sellDate ?? trade.exitDate ?? trade.buyDate ?? trade.entryDate ?? "";
 }
@@ -31,31 +21,6 @@ export function groupTradesByMonth(trades) {
     labels: Array.from(buckets.keys()),
     data: Array.from(buckets.values()),
   };
-}
-
-export function getRollingVolatilitySeries(trades, windowSize = 4) {
-  return trades.map((trade, index) => {
-    const windowReturns = trades.slice(Math.max(0, index - windowSize + 1), index + 1).map(getTradeReturn);
-    return {
-      label: getTradeDate(trade) || `Trade ${index + 1}`,
-      value: Number(calculateStandardDeviation(windowReturns).toFixed(2)),
-    };
-  });
-}
-
-export function getDrawdownSeries(trades) {
-  let equity = 100;
-  let runningPeak = 100;
-
-  return trades.map((trade, index) => {
-    equity *= 1 + getTradeReturn(trade) / 100;
-    runningPeak = Math.max(runningPeak, equity);
-
-    return {
-      label: getTradeDate(trade) || `Trade ${index + 1}`,
-      value: Number((((equity - runningPeak) / runningPeak) * 100).toFixed(2)),
-    };
-  });
 }
 
 export function getAverageReturnByPeriod(trades) {
@@ -86,20 +51,13 @@ export function getAverageReturnByPeriod(trades) {
   });
 }
 
-export function getTradeMetrics(backtestData) {
+export function getSupportingTradeMetrics(backtestData) {
   const trades = backtestData?.trades ?? backtestData?.tradeHistory ?? [];
   const returns = trades.map(getTradeReturn);
   const wins = returns.filter((value) => value > 0).length;
   const losses = Math.max(0, trades.length - wins);
-  const winRate = trades.length > 0 ? (wins / trades.length) * 100 : 0;
-  const averageReturn = returns.length > 0 ? returns.reduce((sum, value) => sum + value, 0) / returns.length : 0;
-  const drawdownSeries = getDrawdownSeries(trades);
-  const maxDrawdown = drawdownSeries.length > 0 ? Math.min(...drawdownSeries.map((point) => point.value)) : 0;
-  const volatilitySeries = getRollingVolatilitySeries(trades);
-  const volatility =
-    volatilitySeries.length > 0 ? volatilitySeries[volatilitySeries.length - 1].value : backtestData?.volatility ?? 0;
 
-  return { trades, wins, losses, winRate, averageReturn, volatility, maxDrawdown };
+  return { trades, wins, losses };
 }
 
 export function getSampleSizeInterpretation(completedTrades) {

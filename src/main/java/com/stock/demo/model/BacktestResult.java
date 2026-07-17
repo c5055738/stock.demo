@@ -12,21 +12,21 @@ public class BacktestResult {
     private final double averageReturn;
     private final double volatility;
     private final double maxDrawdown;
+    private final double grossTotalReturn;
     private final int numberOfTrades;
     private final LocalDate startDate;
     private final LocalDate endDate;
     private final List<Trade> trades;
+    private final List<MetricTimeSeriesPoint> strategyEquityCurve;
+    private final List<MetricTimeSeriesPoint> strategyDrawdownSeries;
+    private final List<MetricTimeSeriesPoint> rollingVolatilitySeries;
     private final String explanation;
     private final String warning;
 
     public BacktestResult(String symbol,
                           int shortPeriod,
                           int longPeriod,
-                          double winRate,
-                          double averageReturn,
-                          double volatility,
-                          double maxDrawdown,
-                          int numberOfTrades,
+                          StrategyPerformanceMetrics metrics,
                           LocalDate startDate,
                           LocalDate endDate,
                           List<Trade> trades,
@@ -35,14 +35,18 @@ public class BacktestResult {
         this.symbol = symbol;
         this.shortPeriod = shortPeriod;
         this.longPeriod = longPeriod;
-        this.winRate = winRate;
-        this.averageReturn = averageReturn;
-        this.volatility = volatility;
-        this.maxDrawdown = maxDrawdown;
-        this.numberOfTrades = numberOfTrades;
+        this.winRate = metrics.getWinRate();
+        this.averageReturn = metrics.getAverageReturn();
+        this.volatility = metrics.getVolatility();
+        this.maxDrawdown = metrics.getMaxDrawdown();
+        this.grossTotalReturn = metrics.getGrossTotalReturn();
+        this.numberOfTrades = metrics.getNumberOfTrades();
         this.startDate = startDate;
         this.endDate = endDate;
         this.trades = trades;
+        this.strategyEquityCurve = metrics.getStrategyEquityCurve();
+        this.strategyDrawdownSeries = metrics.getStrategyDrawdownSeries();
+        this.rollingVolatilitySeries = metrics.getRollingVolatilitySeries();
         this.explanation = explanation;
         this.warning = warning;
     }
@@ -75,6 +79,10 @@ public class BacktestResult {
         return maxDrawdown;
     }
 
+    public double getGrossTotalReturn() {
+        return grossTotalReturn;
+    }
+
     public int getNumberOfTrades() {
         return numberOfTrades;
     }
@@ -89,6 +97,18 @@ public class BacktestResult {
 
     public List<Trade> getTrades() {
         return trades;
+    }
+
+    public List<MetricTimeSeriesPoint> getStrategyEquityCurve() {
+        return strategyEquityCurve;
+    }
+
+    public List<MetricTimeSeriesPoint> getStrategyDrawdownSeries() {
+        return strategyDrawdownSeries;
+    }
+
+    public List<MetricTimeSeriesPoint> getRollingVolatilitySeries() {
+        return rollingVolatilitySeries;
     }
 
     public String getExplanation() {

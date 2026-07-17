@@ -1,107 +1,49 @@
 package com.stock.demo.service;
 
-import com.stock.demo.model.StockData;
-import com.stock.demo.model.Trade;
+import com.stock.demo.model.StrategyPerformanceMetrics;
 import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
 
 @Service
 public class RiskAnalysisService {
 
-    public double calculateWinRate(List<Trade> trades) {
-        if (trades == null || trades.isEmpty()) {
-            return 0;
+    // Decision-support threshold for this application, not a universal investment rule.
+    static final double HIGH_ANNUALISED_STRATEGY_VOLATILITY_THRESHOLD = 30.0;
+
+    public String generateBehaviouralWarning(StrategyPerformanceMetrics metrics) {
+        StringBuilder warning = new StringBuilder();
+
+        if (metrics.getNumberOfTrades() == 0) {
+            warning.append("No completed trades were generated during this historical period. ");
+            warning.append("The strategy may not provide enough evidence for meaningful interpretation. ");
+            return warning.toString();
         }
 
-        long winningTrades = trades.stream()
-                .filter(trade -> trade.getReturnPercentage() > 0)
-                .count();
-
-        double winRate = ((double) winningTrades / trades.size()) * 100;
-
-        return roundToTwoDecimals(winRate);
-    }
-
-    public double calculateAverageReturn(List<Trade> trades) {
-        if (trades == null || trades.isEmpty()) {
-            return 0;
+        if (metrics.getWinRate() >= 60 && metrics.getMaxDrawdown() <= -20) {
+            warning.append("Although the historical win rate appears positive, the strategy also experienced a large drawdown. ");
+            warning.append("Investors should avoid overconfidence and should not interpret win rate as a guarantee of safety. ");
         }
 
-        double totalReturn = trades.stream()
-                .mapToDouble(Trade::getReturnPercentage)
-                .sum();
-
-        double averageReturn = totalReturn / trades.size();
-
-        return roundToTwoDecimals(averageReturn);
-    }
-
-    public double calculateVolatility(List<StockData> stockDataList) {
-        if (stockDataList == null || stockDataList.size() < 2) {
-            return 0;
+        if (metrics.getAverageReturn() > 0
+                && metrics.getVolatility() > HIGH_ANNUALISED_STRATEGY_VOLATILITY_THRESHOLD) {
+            warning.append("The strategy produced positive average returns, but the annualised strategy volatility was relatively high. ");
+            warning.append("This means the investment experience may still involve unstable equity movements. ");
         }
 
-        List<Double> dailyReturns = new ArrayList<>();
-
-        for (int i = 1; i < stockDataList.size(); i++) {
-            double previousClose = stockDataList.get(i - 1).getClose();
-            double currentClose = stockDataList.get(i).getClose();
-
-            if (previousClose == 0) {
-                continue;
-            }
-
-            double dailyReturn = ((currentClose - previousClose) / previousClose) * 100;
-            dailyReturns.add(dailyReturn);
+        if (metrics.getMaxDrawdown() <= -20) {
+            warning.append("The maximum drawdown in the strategy equity curve was significant. ");
+            warning.append("This may trigger loss aversion, where investors feel strong emotional pressure during losses. ");
         }
 
-        if (dailyReturns.isEmpty()) {
-            return 0;
+        if (metrics.getWinRate() < 50) {
+            warning.append("The historical win rate was below 50%. ");
+            warning.append("Users should be cautious when interpreting this strategy as reliable. ");
         }
 
-        double mean = dailyReturns.stream()
-                .mapToDouble(Double::doubleValue)
-                .average()
-                .orElse(0);
-
-        double variance = dailyReturns.stream()
-                .mapToDouble(returnValue -> Math.pow(returnValue - mean, 2))
-                .average()
-                .orElse(0);
-
-        double volatility = Math.sqrt(variance);
-
-        return roundToTwoDecimals(volatility);
-    }
-
-    public double calculateMaxDrawdown(List<StockData> stockDataList) {
-        if (stockDataList == null || stockDataList.isEmpty()) {
-            return 0;
+        if (warning.isEmpty()) {
+            warning.append("The result should still be interpreted carefully. ");
+            warning.append("Historical data can support understanding, but it cannot remove market uncertainty. ");
         }
 
-        double peak = stockDataList.get(0).getClose();
-        double maxDrawdown = 0;
-
-        for (StockData data : stockDataList) {
-            double close = data.getClose();
-
-            if (close > peak) {
-                peak = close;
-            }
-
-            double drawdown = ((close - peak) / peak) * 100;
-
-            if (drawdown < maxDrawdown) {
-                maxDrawdown = drawdown;
-            }
-        }
-
-        return roundToTwoDecimals(maxDrawdown);
-    }
-
-    private double roundToTwoDecimals(double value) {
-        return Math.round(value * 100.0) / 100.0;
+        return warning.toString();
     }
 }

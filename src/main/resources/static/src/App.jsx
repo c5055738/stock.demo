@@ -19,7 +19,7 @@ import { useStockPrices } from "./hooks/useStockPrices.js";
 import { createMetricChartSpecs } from "./utils/chartUtils.js";
 import { subtractYears } from "./utils/dateUtils.js";
 import { formatPercentage } from "./utils/formatters.js";
-import { getSampleSizeInterpretation, getTradeMetrics } from "./utils/metricUtils.js";
+import { getSampleSizeInterpretation, getSupportingTradeMetrics } from "./utils/metricUtils.js";
 
 function App() {
   const [symbol, setSymbol] = useState(DEFAULT_DASHBOARD_STATE.symbol);
@@ -117,11 +117,11 @@ function App() {
   }
 
   const selectedStock = STOCKS.find((stock) => stock.value === symbol) ?? STOCKS[0];
-  const derivedMetrics = useMemo(() => getTradeMetrics(result), [result]);
+  const supportingMetrics = useMemo(() => getSupportingTradeMetrics(result), [result]);
   const metricChartSpecs = useMemo(() => createMetricChartSpecs(result), [result]);
   const sampleSizeInterpretation = useMemo(
-    () => getSampleSizeInterpretation(derivedMetrics.trades.length),
-    [derivedMetrics.trades.length],
+    () => getSampleSizeInterpretation(result?.numberOfTrades ?? 0),
+    [result?.numberOfTrades],
   );
   const appliedStartDate = result?.startDate ?? startDate;
   const appliedEndDate = result?.endDate ?? endDate;
@@ -129,14 +129,14 @@ function App() {
     appliedStartDate && appliedEndDate ? `${appliedStartDate} and ${appliedEndDate}` : "the selected range";
   const tradeDateRangeCopy =
     appliedStartDate && appliedEndDate ? `${appliedStartDate} to ${appliedEndDate}` : "the selected range";
-  const formattedWinRate = result ? formatPercentage(Number(derivedMetrics.winRate.toFixed(2))) : "-";
+  const formattedWinRate = result ? formatPercentage(result.winRate) : "-";
   const sampleSizeCopy = result
-    ? `The current win rate is ${formattedWinRate}, based on ${derivedMetrics.wins} winning trades out of ${derivedMetrics.trades.length} completed trades. ${sampleSizeInterpretation.explanation} Historical results do not guarantee future performance.`
+    ? `The current win rate is ${formattedWinRate}, based on ${supportingMetrics.wins} winning trades out of ${result.numberOfTrades} completed trades. ${sampleSizeInterpretation.explanation} Historical results do not guarantee future performance.`
     : "Run a backtest to generate a plain-language explanation of the moving average strategy results.";
   const metrics = [
     {
       label: "Trade Activity",
-      value: result ? derivedMetrics.trades.length : "-",
+      value: result ? result.numberOfTrades : "-",
       subtitle: `Based on completed trades between ${tradeDateCopy}`,
       valueDetail: `Completed trades from ${tradeDateRangeCopy}`,
       chartTitle: "Monthly trade frequency",
@@ -146,30 +146,30 @@ function App() {
     {
       label: "Win Rate",
       value: formattedWinRate,
-      summary: result ? `${derivedMetrics.wins} Wins / ${derivedMetrics.trades.length} Trades` : "-",
+      summary: result ? `${supportingMetrics.wins} Wins / ${result.numberOfTrades} Trades` : "-",
       detail: "Historical win rate",
       footer: "Percentage of profitable completed trades in the selected backtest period.",
       tone: "green",
     },
     {
       label: "Average Return",
-      value: result ? formatPercentage(Number(derivedMetrics.averageReturn.toFixed(2))) : "-",
+      value: result ? formatPercentage(result.averageReturn) : "-",
       detail: "Average return per trade",
       footer: "Mean return of all completed trades over time.",
       tone: "green",
     },
     {
       label: "Volatility",
-      value: result ? formatPercentage(Number(derivedMetrics.volatility.toFixed(2))) : "-",
-      detail: "Historical price volatility",
-      footer: "Rolling 20-day standard deviation of returns.",
+      value: result ? formatPercentage(result.volatility) : "-",
+      detail: "Annualised strategy volatility",
+      footer: "Rolling 20-trading-day annualised standard deviation of daily strategy returns.",
       tone: "yellow",
     },
     {
       label: "Maximum Drawdown",
-      value: result ? formatPercentage(Number(derivedMetrics.maxDrawdown.toFixed(2))) : "-",
+      value: result ? formatPercentage(result.maxDrawdown) : "-",
       detail: "Historical peak-to-trough decline",
-      footer: "Largest percentage drop from a peak to a trough.",
+      footer: "Largest peak-to-trough decline in the strategy equity curve.",
       tone: "red",
     },
   ];
@@ -213,7 +213,7 @@ function App() {
 
         <section className="dashboard-grid">
           <PlainLanguagePanel
-            completedTrades={derivedMetrics.trades.length}
+            completedTrades={result?.numberOfTrades ?? 0}
             result={result}
             sampleSizeCopy={sampleSizeCopy}
             sampleSizeInterpretation={sampleSizeInterpretation}
