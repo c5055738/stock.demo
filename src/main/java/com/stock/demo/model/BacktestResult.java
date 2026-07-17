@@ -24,6 +24,7 @@ public class BacktestResult {
     private final List<MetricTimeSeriesPoint> shortMovingAverageSeries;
     private final List<MetricTimeSeriesPoint> longMovingAverageSeries;
     private final List<TradeSignalPoint> tradeSignals;
+    private final OutOfSampleAnalysis outOfSampleAnalysis;
     private final String explanation;
     private final String warning;
 
@@ -35,6 +36,7 @@ public class BacktestResult {
                           LocalDate startDate,
                           LocalDate endDate,
                           List<Trade> trades,
+                          OutOfSampleAnalysis outOfSampleAnalysis,
                           String explanation,
                           String warning) {
         this.symbol = symbol;
@@ -56,6 +58,7 @@ public class BacktestResult {
         this.shortMovingAverageSeries = chartData.shortMovingAverageSeries();
         this.longMovingAverageSeries = chartData.longMovingAverageSeries();
         this.tradeSignals = chartData.tradeSignals();
+        this.outOfSampleAnalysis = outOfSampleAnalysis;
         this.explanation = explanation;
         this.warning = warning;
     }
@@ -134,6 +137,10 @@ public class BacktestResult {
 
     public List<TradeSignalPoint> getTradeSignals() {
         return tradeSignals;
+    }
+
+    public OutOfSampleAnalysis getOutOfSampleAnalysis() {
+        return outOfSampleAnalysis;
     }
 
     public String getExplanation() {

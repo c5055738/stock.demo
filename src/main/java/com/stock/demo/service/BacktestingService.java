@@ -2,13 +2,13 @@ package com.stock.demo.service;
 
 import com.stock.demo.model.BacktestResult;
 import com.stock.demo.model.BacktestChartData;
+import com.stock.demo.model.OutOfSampleAnalysis;
 import com.stock.demo.model.StockData;
 import com.stock.demo.model.StrategyPerformanceMetrics;
 import com.stock.demo.model.Trade;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -20,19 +20,25 @@ public class BacktestingService {
     private final ExplanationService explanationService;
     private final StrategyPerformanceCalculator strategyPerformanceCalculator;
     private final BacktestChartDataBuilder backtestChartDataBuilder;
+    private final TradeGenerator tradeGenerator;
+    private final OutOfSampleAnalysisService outOfSampleAnalysisService;
 
     public BacktestingService(CsvLoader csvLoader,
                               MovingAverageCalculator movingAverageCalculator,
                               RiskAnalysisService riskAnalysisService,
                               ExplanationService explanationService,
                               StrategyPerformanceCalculator strategyPerformanceCalculator,
-                              BacktestChartDataBuilder backtestChartDataBuilder) {
+                              BacktestChartDataBuilder backtestChartDataBuilder,
+                              TradeGenerator tradeGenerator,
+                              OutOfSampleAnalysisService outOfSampleAnalysisService) {
         this.csvLoader = csvLoader;
         this.movingAverageCalculator = movingAverageCalculator;
         this.riskAnalysisService = riskAnalysisService;
         this.explanationService = explanationService;
         this.strategyPerformanceCalculator = strategyPerformanceCalculator;
         this.backtestChartDataBuilder = backtestChartDataBuilder;
+        this.tradeGenerator = tradeGenerator;
+        this.outOfSampleAnalysisService = outOfSampleAnalysisService;
     }
 
     public BacktestResult runBacktest(String symbol, int shortPeriod, int longPeriod) {
@@ -62,7 +68,7 @@ public class BacktestingService {
         List<Double> longMovingAverage =
                 movingAverageCalculator.calculateMovingAverage(stockDataList, longPeriod);
 
-        List<Trade> trades = generateTrades(stockDataList, shortMovingAverage, longMovingAverage);
+        List<Trade> trades = tradeGenerator.generate(stockDataList, shortMovingAverage, longMovingAverage);
         StrategyPerformanceMetrics metrics = strategyPerformanceCalculator.calculate(stockDataList, trades);
         BacktestChartData chartData = backtestChartDataBuilder.build(
                 stockDataList,
@@ -79,6 +85,11 @@ public class BacktestingService {
         );
 
         String warning = riskAnalysisService.generateBehaviouralWarning(metrics);
+        OutOfSampleAnalysis outOfSampleAnalysis = outOfSampleAnalysisService.analyse(
+                stockDataList,
+                shortPeriod,
+                longPeriod
+        );
 
         return new BacktestResult(
                 cleanedSymbol,
@@ -89,57 +100,10 @@ public class BacktestingService {
                 appliedStartDate,
                 appliedEndDate,
                 trades,
+                outOfSampleAnalysis,
                 explanation,
                 warning
         );
-    }
-
-    List<Trade> generateTrades(List<StockData> stockDataList,
-                               List<Double> shortMovingAverage,
-                               List<Double> longMovingAverage) {
-
-        List<Trade> trades = new ArrayList<>();
-
-        boolean holding = false;
-        StockData buyData = null;
-
-        for (int i = 1; i < stockDataList.size(); i++) {
-            Double previousShortMA = shortMovingAverage.get(i - 1);
-            Double previousLongMA = longMovingAverage.get(i - 1);
-            Double currentShortMA = shortMovingAverage.get(i);
-            Double currentLongMA = longMovingAverage.get(i);
-
-            if (previousShortMA == null || previousLongMA == null ||
-                    currentShortMA == null || currentLongMA == null) {
-                continue;
-            }
-
-            boolean buySignal = previousShortMA <= previousLongMA && currentShortMA > currentLongMA;
-            boolean sellSignal = previousShortMA >= previousLongMA && currentShortMA < currentLongMA;
-
-            if (!holding && buySignal) {
-                holding = true;
-                buyData = stockDataList.get(i);
-            } else if (holding && sellSignal) {
-                StockData sellData = stockDataList.get(i);
-
-                if (buyData != null && sellData.getDate().isAfter(buyData.getDate())) {
-                    Trade trade = new Trade(
-                            buyData.getDate(),
-                            sellData.getDate(),
-                            buyData.getClose(),
-                            sellData.getClose()
-                    );
-
-                    trades.add(trade);
-                }
-
-                holding = false;
-                buyData = null;
-            }
-        }
-
-        return trades;
     }
 
     private void validatePeriods(int shortPeriod, int longPeriod) {
