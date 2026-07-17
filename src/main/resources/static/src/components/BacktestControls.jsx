@@ -1,0 +1,134 @@
+import {
+  DATE_QUICK_RANGES,
+  LONG_MA_OPTIONS,
+  SHORT_MA_OPTIONS,
+  STOCKS,
+  STRATEGY_PRESETS,
+} from "../constants/dashboardConfig.js";
+
+export default function BacktestControls({
+  activeDateRange,
+  dateBounds,
+  endDate,
+  isLoading,
+  longPeriod,
+  onDateRangeChange,
+  onEndDateChange,
+  onLongPeriodChange,
+  onPresetChange,
+  onShortPeriodChange,
+  onStartDateChange,
+  onSubmit,
+  onSymbolChange,
+  preset,
+  presetDescription,
+  selectedStock,
+  shortPeriod,
+  startDate,
+  symbol,
+}) {
+  return (
+    <section className="strategy-banner">
+      <div className="strategy-title">
+        <span className="strategy-icon">↗</span>
+        <div>
+          <h1>Stock Strategy Backtest</h1>
+          <p>{selectedStock.label}</p>
+        </div>
+      </div>
+
+      <form className="form-row" onSubmit={onSubmit}>
+        <div className="form-group">
+          <label htmlFor="symbol">Stock</label>
+          <select id="symbol" value={symbol} onChange={(event) => onSymbolChange(event.target.value)}>
+            {STOCKS.map((stock) => (
+              <option key={stock.value} value={stock.value}>
+                {stock.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="strategyPreset">Strategy Preset</label>
+          <select id="strategyPreset" value={preset} onChange={(event) => onPresetChange(event.target.value)}>
+            {STRATEGY_PRESETS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="shortMa">Short MA</label>
+          <select id="shortMa" value={shortPeriod} onChange={(event) => onShortPeriodChange(Number(event.target.value))}>
+            {SHORT_MA_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="longMa">Long MA</label>
+          <select id="longMa" value={longPeriod} onChange={(event) => onLongPeriodChange(Number(event.target.value))}>
+            {LONG_MA_OPTIONS.map((option) => (
+              <option disabled={option.value <= shortPeriod} key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="startDate">Start Date</label>
+          <input
+            id="startDate"
+            max={endDate || dateBounds.max}
+            min={dateBounds.min}
+            type="date"
+            value={startDate}
+            onChange={(event) => onStartDateChange(event.target.value)}
+          />
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="endDate">End Date</label>
+          <input
+            id="endDate"
+            max={dateBounds.max}
+            min={startDate || dateBounds.min}
+            type="date"
+            value={endDate}
+            onChange={(event) => onEndDateChange(event.target.value)}
+          />
+        </div>
+
+        <div className="form-group quick-range-group">
+          <label>Quick Range</label>
+          <div className="date-range-buttons" aria-label="Date custom range preset shortcuts">
+            {DATE_QUICK_RANGES.map((range) => (
+              <button
+                className={activeDateRange === range.value ? "active" : ""}
+                disabled={!dateBounds.min || !dateBounds.max}
+                key={range.value}
+                type="button"
+                onClick={() => onDateRangeChange(range)}
+              >
+                {range.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <button type="submit" disabled={isLoading || !startDate || !endDate}>
+          {isLoading ? "Running..." : "Run Backtest"}
+        </button>
+
+        {presetDescription && <div className="preset-desc">{presetDescription}</div>}
+      </form>
+    </section>
+  );
+}
