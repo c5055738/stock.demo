@@ -1,6 +1,7 @@
 package com.stock.demo.service;
 
 import com.stock.demo.model.BacktestResult;
+import com.stock.demo.model.BacktestChartData;
 import com.stock.demo.model.StockData;
 import com.stock.demo.model.StrategyPerformanceMetrics;
 import com.stock.demo.model.Trade;
@@ -18,17 +19,20 @@ public class BacktestingService {
     private final RiskAnalysisService riskAnalysisService;
     private final ExplanationService explanationService;
     private final StrategyPerformanceCalculator strategyPerformanceCalculator;
+    private final BacktestChartDataBuilder backtestChartDataBuilder;
 
     public BacktestingService(CsvLoader csvLoader,
                               MovingAverageCalculator movingAverageCalculator,
                               RiskAnalysisService riskAnalysisService,
                               ExplanationService explanationService,
-                              StrategyPerformanceCalculator strategyPerformanceCalculator) {
+                              StrategyPerformanceCalculator strategyPerformanceCalculator,
+                              BacktestChartDataBuilder backtestChartDataBuilder) {
         this.csvLoader = csvLoader;
         this.movingAverageCalculator = movingAverageCalculator;
         this.riskAnalysisService = riskAnalysisService;
         this.explanationService = explanationService;
         this.strategyPerformanceCalculator = strategyPerformanceCalculator;
+        this.backtestChartDataBuilder = backtestChartDataBuilder;
     }
 
     public BacktestResult runBacktest(String symbol, int shortPeriod, int longPeriod) {
@@ -60,6 +64,12 @@ public class BacktestingService {
 
         List<Trade> trades = generateTrades(stockDataList, shortMovingAverage, longMovingAverage);
         StrategyPerformanceMetrics metrics = strategyPerformanceCalculator.calculate(stockDataList, trades);
+        BacktestChartData chartData = backtestChartDataBuilder.build(
+                stockDataList,
+                shortMovingAverage,
+                longMovingAverage,
+                trades
+        );
 
         String explanation = explanationService.generateExplanation(
                 cleanedSymbol,
@@ -75,6 +85,7 @@ public class BacktestingService {
                 shortPeriod,
                 longPeriod,
                 metrics,
+                chartData,
                 appliedStartDate,
                 appliedEndDate,
                 trades,

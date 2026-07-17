@@ -8,12 +8,13 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BacktestingServiceTradeGenerationTest {
 
     private static final LocalDate START = LocalDate.of(2024, 1, 2);
-    private final BacktestingService service = new BacktestingService(null, null, null, null, null);
+    private final BacktestingService service = new BacktestingService(null, null, null, null, null, null);
 
     @Test
     void completedBuySellSignalKeepsExistingSameDayCloseExecution() {
@@ -39,6 +40,37 @@ class BacktestingServiceTradeGenerationTest {
         List<Trade> trades = service.generateTrades(prices, shortAverage, longAverage);
 
         assertTrue(trades.isEmpty());
+        BacktestChartDataBuilder chartDataBuilder = new BacktestChartDataBuilder();
+        assertTrue(chartDataBuilder.build(prices, shortAverage, longAverage, trades).tradeSignals().isEmpty());
+    }
+
+    @Test
+    void insufficientDateRangeValidationRemainsUnchanged() {
+        List<StockData> prices = prices(100, 101, 102, 103);
+        CsvLoader csvLoader = new CsvLoader() {
+            @Override
+            public List<StockData> loadStockData(String filename) {
+                return prices;
+            }
+        };
+        BacktestingService backtestingService = new BacktestingService(
+                csvLoader,
+                new MovingAverageCalculator(),
+                new RiskAnalysisService(),
+                new ExplanationService(),
+                new StrategyPerformanceCalculator(),
+                new BacktestChartDataBuilder()
+        );
+
+        RuntimeException exception = assertThrows(
+                RuntimeException.class,
+                () -> backtestingService.runBacktest("TEST", 2, 5)
+        );
+
+        assertEquals(
+                "The selected date range is too short for the selected long moving average period.",
+                exception.getMessage()
+        );
     }
 
     private List<StockData> prices(double... closes) {

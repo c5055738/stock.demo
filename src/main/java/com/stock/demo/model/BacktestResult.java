@@ -20,6 +20,10 @@ public class BacktestResult {
     private final List<MetricTimeSeriesPoint> strategyEquityCurve;
     private final List<MetricTimeSeriesPoint> strategyDrawdownSeries;
     private final List<MetricTimeSeriesPoint> rollingVolatilitySeries;
+    private final List<MarketPricePoint> marketPriceSeries;
+    private final List<MetricTimeSeriesPoint> shortMovingAverageSeries;
+    private final List<MetricTimeSeriesPoint> longMovingAverageSeries;
+    private final List<TradeSignalPoint> tradeSignals;
     private final String explanation;
     private final String warning;
 
@@ -27,6 +31,7 @@ public class BacktestResult {
                           int shortPeriod,
                           int longPeriod,
                           StrategyPerformanceMetrics metrics,
+                          BacktestChartData chartData,
                           LocalDate startDate,
                           LocalDate endDate,
                           List<Trade> trades,
@@ -47,6 +52,10 @@ public class BacktestResult {
         this.strategyEquityCurve = metrics.getStrategyEquityCurve();
         this.strategyDrawdownSeries = metrics.getStrategyDrawdownSeries();
         this.rollingVolatilitySeries = metrics.getRollingVolatilitySeries();
+        this.marketPriceSeries = chartData.marketPriceSeries();
+        this.shortMovingAverageSeries = chartData.shortMovingAverageSeries();
+        this.longMovingAverageSeries = chartData.longMovingAverageSeries();
+        this.tradeSignals = chartData.tradeSignals();
         this.explanation = explanation;
         this.warning = warning;
     }
@@ -109,6 +118,22 @@ public class BacktestResult {
 
     public List<MetricTimeSeriesPoint> getRollingVolatilitySeries() {
         return rollingVolatilitySeries;
+    }
+
+    public List<MarketPricePoint> getMarketPriceSeries() {
+        return marketPriceSeries;
+    }
+
+    public List<MetricTimeSeriesPoint> getShortMovingAverageSeries() {
+        return shortMovingAverageSeries;
+    }
+
+    public List<MetricTimeSeriesPoint> getLongMovingAverageSeries() {
+        return longMovingAverageSeries;
+    }
+
+    public List<TradeSignalPoint> getTradeSignals() {
+        return tradeSignals;
     }
 
     public String getExplanation() {
