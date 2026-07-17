@@ -2,6 +2,7 @@ package com.stock.demo.controller;
 
 import com.stock.demo.model.BacktestResult;
 import com.stock.demo.model.StockData;
+import com.stock.demo.model.TransactionCostSettings;
 import com.stock.demo.service.BacktestingService;
 import com.stock.demo.service.CsvLoader;
 import org.springframework.http.HttpStatus;
@@ -32,9 +33,19 @@ public class BacktestController {
             @RequestParam(defaultValue = "20") int shortPeriod,
             @RequestParam(defaultValue = "50") int longPeriod,
             @RequestParam(required = false) LocalDate startDate,
-            @RequestParam(required = false) LocalDate endDate) {
+            @RequestParam(required = false) LocalDate endDate,
+            @RequestParam(defaultValue = "0") int commissionBps,
+            @RequestParam(defaultValue = "0") int slippageBps) {
 
-        return backtestingService.runBacktest(symbol, shortPeriod, longPeriod, startDate, endDate);
+        TransactionCostSettings costSettings = new TransactionCostSettings(commissionBps, slippageBps);
+        return backtestingService.runBacktest(
+                symbol,
+                shortPeriod,
+                longPeriod,
+                startDate,
+                endDate,
+                costSettings
+        );
     }
 
     @GetMapping("/api/stocks/{symbol}/prices")

@@ -106,7 +106,9 @@ class BacktestingServiceTradeGenerationTest {
                 performanceCalculator,
                 new BacktestChartDataBuilder(),
                 tradeGenerator,
-                analysisService
+                analysisService,
+                new CostAnalysisService(performanceCalculator),
+                new BenchmarkComparisonService(performanceCalculator)
         );
 
         RuntimeException exception = assertThrows(
@@ -145,7 +147,9 @@ class BacktestingServiceTradeGenerationTest {
                 performanceCalculator,
                 new BacktestChartDataBuilder(),
                 tradeGenerator,
-                analysisService
+                analysisService,
+                new CostAnalysisService(performanceCalculator),
+                new BenchmarkComparisonService(performanceCalculator)
         );
 
         BacktestResult result = backtestingService.runBacktest("TEST", 2, 5);
@@ -156,6 +160,9 @@ class BacktestingServiceTradeGenerationTest {
                 "INSUFFICIENT_IN_SAMPLE_MARKET_DAYS",
                 result.getOutOfSampleAnalysis().unavailableReason()
         );
+        assertEquals(0, result.getCostAnalysis().commissionBpsPerSide());
+        assertEquals(0, result.getCostAnalysis().slippageBpsPerSide());
+        assertEquals(result.getGrossTotalReturn(), result.getCostAnalysis().netTotalReturn());
     }
 
     private List<StockData> prices(double... closes) {

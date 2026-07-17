@@ -2,10 +2,13 @@ package com.stock.demo.service;
 
 import com.stock.demo.model.BacktestResult;
 import com.stock.demo.model.BacktestChartData;
+import com.stock.demo.model.BenchmarkComparison;
+import com.stock.demo.model.CostAnalysis;
 import com.stock.demo.model.OutOfSampleAnalysis;
 import com.stock.demo.model.StockData;
 import com.stock.demo.model.StrategyPerformanceMetrics;
 import com.stock.demo.model.Trade;
+import com.stock.demo.model.TransactionCostSettings;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -22,6 +25,8 @@ public class BacktestingService {
     private final BacktestChartDataBuilder backtestChartDataBuilder;
     private final TradeGenerator tradeGenerator;
     private final OutOfSampleAnalysisService outOfSampleAnalysisService;
+    private final CostAnalysisService costAnalysisService;
+    private final BenchmarkComparisonService benchmarkComparisonService;
 
     public BacktestingService(CsvLoader csvLoader,
                               MovingAverageCalculator movingAverageCalculator,
@@ -30,7 +35,9 @@ public class BacktestingService {
                               StrategyPerformanceCalculator strategyPerformanceCalculator,
                               BacktestChartDataBuilder backtestChartDataBuilder,
                               TradeGenerator tradeGenerator,
-                              OutOfSampleAnalysisService outOfSampleAnalysisService) {
+                              OutOfSampleAnalysisService outOfSampleAnalysisService,
+                              CostAnalysisService costAnalysisService,
+                              BenchmarkComparisonService benchmarkComparisonService) {
         this.csvLoader = csvLoader;
         this.movingAverageCalculator = movingAverageCalculator;
         this.riskAnalysisService = riskAnalysisService;
@@ -39,13 +46,24 @@ public class BacktestingService {
         this.backtestChartDataBuilder = backtestChartDataBuilder;
         this.tradeGenerator = tradeGenerator;
         this.outOfSampleAnalysisService = outOfSampleAnalysisService;
+        this.costAnalysisService = costAnalysisService;
+        this.benchmarkComparisonService = benchmarkComparisonService;
     }
 
     public BacktestResult runBacktest(String symbol, int shortPeriod, int longPeriod) {
-        return runBacktest(symbol, shortPeriod, longPeriod, null, null);
+        return runBacktest(symbol, shortPeriod, longPeriod, null, null, TransactionCostSettings.ZERO);
     }
 
     public BacktestResult runBacktest(String symbol, int shortPeriod, int longPeriod, LocalDate startDate, LocalDate endDate) {
+        return runBacktest(symbol, shortPeriod, longPeriod, startDate, endDate, TransactionCostSettings.ZERO);
+    }
+
+    public BacktestResult runBacktest(String symbol,
+                                      int shortPeriod,
+                                      int longPeriod,
+                                      LocalDate startDate,
+                                      LocalDate endDate,
+                                      TransactionCostSettings costSettings) {
         validatePeriods(shortPeriod, longPeriod);
 
         String cleanedSymbol = symbol.toUpperCase();
@@ -90,6 +108,13 @@ public class BacktestingService {
                 shortPeriod,
                 longPeriod
         );
+        CostAnalysis costAnalysis = costAnalysisService.calculate(trades, metrics, costSettings);
+        BenchmarkComparison benchmarkComparison = benchmarkComparisonService.calculate(
+                stockDataList,
+                metrics,
+                costAnalysis,
+                costSettings
+        );
 
         return new BacktestResult(
                 cleanedSymbol,
@@ -101,6 +126,8 @@ public class BacktestingService {
                 appliedEndDate,
                 trades,
                 outOfSampleAnalysis,
+                costAnalysis,
+                benchmarkComparison,
                 explanation,
                 warning
         );

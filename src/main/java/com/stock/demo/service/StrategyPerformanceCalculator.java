@@ -31,7 +31,7 @@ public class StrategyPerformanceCalculator {
         double grossTotalReturn = calculateGrossTotalReturn(trades);
 
         EquityCalculation equityCalculation = buildEquityCalculation(prices, trades);
-        double volatility = annualisedSampleVolatility(equityCalculation.rawDailyReturns());
+        double volatility = calculateAnnualisedSampleVolatility(equityCalculation.rawDailyReturns());
         List<MetricTimeSeriesPoint> rollingVolatilitySeries =
                 buildRollingVolatilitySeries(equityCalculation.dailyReturnDates(), equityCalculation.rawDailyReturns());
         DrawdownCalculation drawdownCalculation = buildDrawdownCalculation(
@@ -51,7 +51,7 @@ public class StrategyPerformanceCalculator {
         );
     }
 
-    private double calculateGrossTotalReturn(List<Trade> trades) {
+    public double calculateGrossTotalReturn(List<Trade> trades) {
         double compoundedGrowth = 1.0;
 
         for (Trade trade : trades) {
@@ -119,16 +119,14 @@ public class StrategyPerformanceCalculator {
 
         List<MetricTimeSeriesPoint> drawdownSeries = new ArrayList<>();
         double runningPeak = equityValues.get(0);
-        double maximumDrawdown = 0;
-
         for (int index = 0; index < equityValues.size(); index++) {
             double equity = equityValues.get(index);
             runningPeak = Math.max(runningPeak, equity);
             double drawdown = runningPeak == 0 ? 0 : ((equity / runningPeak) - 1) * 100;
-            maximumDrawdown = Math.min(maximumDrawdown, drawdown);
             drawdownSeries.add(new MetricTimeSeriesPoint(dates.get(index), round(drawdown, 4)));
         }
 
+        double maximumDrawdown = calculateMaximumDrawdown(equityValues);
         return new DrawdownCalculation(drawdownSeries, maximumDrawdown);
     }
 
@@ -139,14 +137,14 @@ public class StrategyPerformanceCalculator {
         for (int index = 0; index < dailyReturns.size(); index++) {
             int windowStart = Math.max(0, index - ROLLING_VOLATILITY_WINDOW + 1);
             List<Double> window = dailyReturns.subList(windowStart, index + 1);
-            double rollingVolatility = annualisedSampleVolatility(window);
+            double rollingVolatility = calculateAnnualisedSampleVolatility(window);
             series.add(new MetricTimeSeriesPoint(dates.get(index), round(rollingVolatility, 4)));
         }
 
         return series;
     }
 
-    private double annualisedSampleVolatility(List<Double> dailyReturns) {
+    public double calculateAnnualisedSampleVolatility(List<Double> dailyReturns) {
         if (dailyReturns.size() < 2) {
             return 0;
         }
@@ -157,6 +155,21 @@ public class StrategyPerformanceCalculator {
                 .sum();
         double sampleVariance = squaredDeviations / (dailyReturns.size() - 1);
         return Math.sqrt(sampleVariance) * Math.sqrt(TRADING_DAYS_PER_YEAR) * 100;
+    }
+
+    public double calculateMaximumDrawdown(List<Double> equityValues) {
+        if (equityValues.isEmpty()) {
+            return 0;
+        }
+
+        double runningPeak = equityValues.get(0);
+        double maximumDrawdown = 0;
+        for (double equity : equityValues) {
+            runningPeak = Math.max(runningPeak, equity);
+            double drawdown = runningPeak == 0 ? 0 : ((equity / runningPeak) - 1) * 100;
+            maximumDrawdown = Math.min(maximumDrawdown, drawdown);
+        }
+        return maximumDrawdown;
     }
 
     private double round(double value, int decimalPlaces) {

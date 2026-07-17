@@ -1,7 +1,7 @@
 package com.stock.demo.model;
 
-import java.util.List;
 import java.time.LocalDate;
+import java.util.List;
 
 public class BacktestResult {
 
@@ -25,6 +25,8 @@ public class BacktestResult {
     private final List<MetricTimeSeriesPoint> longMovingAverageSeries;
     private final List<TradeSignalPoint> tradeSignals;
     private final OutOfSampleAnalysis outOfSampleAnalysis;
+    private final CostAnalysis costAnalysis;
+    private final BenchmarkComparison benchmarkComparison;
     private final String explanation;
     private final String warning;
 
@@ -37,6 +39,8 @@ public class BacktestResult {
                           LocalDate endDate,
                           List<Trade> trades,
                           OutOfSampleAnalysis outOfSampleAnalysis,
+                          CostAnalysis costAnalysis,
+                          BenchmarkComparison benchmarkComparison,
                           String explanation,
                           String warning) {
         this.symbol = symbol;
@@ -59,6 +63,8 @@ public class BacktestResult {
         this.longMovingAverageSeries = chartData.longMovingAverageSeries();
         this.tradeSignals = chartData.tradeSignals();
         this.outOfSampleAnalysis = outOfSampleAnalysis;
+        this.costAnalysis = costAnalysis;
+        this.benchmarkComparison = benchmarkComparison;
         this.explanation = explanation;
         this.warning = warning;
     }
@@ -141,6 +147,14 @@ public class BacktestResult {
 
     public OutOfSampleAnalysis getOutOfSampleAnalysis() {
         return outOfSampleAnalysis;
+    }
+
+    public CostAnalysis getCostAnalysis() {
+        return costAnalysis;
+    }
+
+    public BenchmarkComparison getBenchmarkComparison() {
+        return benchmarkComparison;
     }
 
     public String getExplanation() {
