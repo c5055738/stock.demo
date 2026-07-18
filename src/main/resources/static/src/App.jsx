@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import BacktestControls from "./components/BacktestControls.jsx";
-import CandlestickChart from "./components/CandlestickChart.jsx";
 import DashboardShell from "./components/DashboardShell.jsx";
+import ExplanationMarketRiskSection from "./components/ExplanationMarketRiskSection.jsx";
 import MetricsSection from "./components/MetricsSection.jsx";
-import PlainLanguagePanel from "./components/PlainLanguagePanel.jsx";
-import RiskWarningsPanel from "./components/RiskWarningsPanel.jsx";
 import ResultsWorkspace from "./components/ResultsWorkspace.jsx";
 import StrategyAnalysisSection from "./components/StrategyAnalysisSection.jsx";
 import TradeTable from "./components/TradeTable.jsx";
@@ -131,9 +129,6 @@ function App() {
   const tradeDateRangeCopy =
     appliedStartDate && appliedEndDate ? `${appliedStartDate} to ${appliedEndDate}` : "the selected range";
   const formattedWinRate = result ? formatPercentage(result.winRate) : "-";
-  const sampleSizeCopy = result
-    ? `The current win rate is ${formattedWinRate}, based on ${supportingMetrics.wins} winning trades out of ${result.numberOfTrades} completed trades. ${sampleSizeInterpretation.explanation} Historical results do not guarantee future performance.`
-    : "Run a backtest to generate a plain-language explanation of the moving average strategy results.";
   const metrics = [
     {
       label: "Trade Activity",
@@ -219,16 +214,14 @@ function App() {
         <MetricsSection chartSpecs={metricChartSpecs} metrics={metrics} />
         <StrategyAnalysisSection result={result} />
 
-        <section className="dashboard-grid">
-          <PlainLanguagePanel
-            completedTrades={result?.numberOfTrades ?? 0}
-            result={result}
-            sampleSizeCopy={sampleSizeCopy}
-            sampleSizeInterpretation={sampleSizeInterpretation}
-          />
-          <CandlestickChart priceError={stockPricesError} prices={prices} symbol={symbol} />
-          <RiskWarningsPanel result={result} sampleSizeInterpretation={sampleSizeInterpretation} />
-        </section>
+        <ExplanationMarketRiskSection
+          completedTrades={result?.numberOfTrades ?? 0}
+          priceError={stockPricesError}
+          prices={prices}
+          result={result}
+          sampleSizeInterpretation={sampleSizeInterpretation}
+          symbol={symbol}
+        />
 
         {result && <TradeTable trades={result.trades ?? []} />}
       </ResultsWorkspace>

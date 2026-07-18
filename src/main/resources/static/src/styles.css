@@ -2038,12 +2038,259 @@ th {
   color: #8fa0b6;
 }
 
+.explanation-market-risk-grid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(250px, 0.96fr) minmax(0, 1.9fr) minmax(250px, 0.96fr);
+  gap: 10px;
+  align-items: stretch;
+  margin-bottom: 12px;
+}
+
+.explanation-market-risk-grid > * {
+  min-width: 0;
+  min-height: 420px;
+  margin: 0;
+}
+
+.explanation-market-risk-grid .text-panel,
+.explanation-market-risk-grid .candlestick-panel {
+  height: auto;
+  overflow: visible;
+  border-color: rgba(71, 91, 119, 0.62);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 10px 22px rgba(0, 0, 0, 0.15);
+}
+
+.explanation-market-risk-grid .text-panel {
+  padding: 14px;
+}
+
+.explanation-panel-header,
+.risk-warning-header {
+  display: flex;
+  min-width: 0;
+  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.explanation-market-risk-grid .plain-panel h2,
+.explanation-market-risk-grid .warning-panel h2 {
+  min-width: 0;
+  margin: 0;
+  color: #f8fafc;
+  font-size: 15px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.explanation-market-risk-grid .plain-panel h2::before,
+.explanation-market-risk-grid .warning-panel h2::before {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+
+.explanation-market-risk-grid .sample-size-label {
+  flex: 0 1 auto;
+  align-self: flex-start;
+  margin: 0;
+  padding: 4px 7px;
+  font-size: 9px;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.explanation-panel-intro,
+.warning-panel-intro {
+  margin: 8px 0 10px;
+  color: #8fa0b6;
+  font-size: 10px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.explanation-market-risk-grid .explanation {
+  margin: 0;
+  color: #d7dde8;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.explanation-market-risk-grid .sample-size-note {
+  margin-top: auto;
+  padding: 8px 10px;
+  color: #cbd5e1;
+  font-size: 10px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.explanation-market-risk-grid .sample-size-note strong {
+  font-size: 12px;
+}
+
+.explanation-market-risk-grid .warning {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  border-left: 3px solid rgba(245, 158, 11, 0.75);
+  border-radius: 8px;
+  color: #d7dde8;
+  background: rgba(120, 53, 15, 0.08);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.explanation-market-risk-grid .warning > strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #fbbf24;
+  font-size: 11px;
+}
+
+.explanation-market-risk-grid .warning p {
+  margin: 0;
+}
+
+.warning-panel-reminder {
+  margin: auto 0 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(71, 91, 119, 0.42);
+  color: #8fa0b6;
+  font-size: 9px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.panel-data-unavailable,
+.candlestick-state {
+  display: flex;
+  min-width: 0;
+  min-height: 96px;
+  padding: 12px;
+  gap: 4px;
+  justify-content: center;
+  flex-direction: column;
+  border: 1px dashed rgba(148, 163, 184, 0.3);
+  border-radius: 8px;
+  color: #94a3b8;
+  background: rgba(15, 23, 42, 0.42);
+}
+
+.panel-data-unavailable strong,
+.candlestick-state strong {
+  color: #e2e8f0;
+  font-size: 11px;
+}
+
+.panel-data-unavailable span,
+.candlestick-state span {
+  font-size: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.explanation-market-risk-grid .candlestick-panel {
+  height: 420px;
+  min-height: 420px;
+  padding: 12px;
+}
+
+.explanation-market-risk-grid .candlestick-header {
+  min-width: 0;
+  margin-bottom: 6px;
+  align-items: center;
+}
+
+.explanation-market-risk-grid .candlestick-header > div:first-child {
+  min-width: 0;
+}
+
+.explanation-market-risk-grid .candlestick-header h2 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.explanation-market-risk-grid .quote-line {
+  gap: 6px;
+  color: #8fa0b6;
+  font-size: 9px;
+}
+
+.explanation-market-risk-grid .quote-price {
+  color: #f8fafc;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.explanation-market-risk-grid .range-tabs {
+  min-width: 0;
+  gap: 3px;
+}
+
+.explanation-market-risk-grid .range-tabs button {
+  min-width: 28px;
+  min-height: 24px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  font-size: 9px;
+}
+
+.explanation-market-risk-grid .ohlc-strip {
+  min-height: 26px;
+  margin-bottom: 6px;
+  padding: 5px 7px;
+  gap: 5px 9px;
+  border-color: rgba(71, 91, 119, 0.5);
+  color: #aebbcf;
+  background: rgba(7, 13, 22, 0.52);
+  font-size: 9px;
+}
+
+.explanation-market-risk-grid .candlestick-shell {
+  width: 100%;
+  max-width: 100%;
+  min-height: 300px;
+}
+
+.explanation-market-risk-grid .candlestick-chart {
+  width: 100%;
+  max-width: 100%;
+  min-height: 300px;
+  border-color: rgba(71, 91, 119, 0.48);
+  background: #07131c;
+}
+
+.explanation-market-risk-grid .candlestick-tooltip {
+  width: 210px;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+
+.explanation-market-risk-grid .candlestick-tooltip div {
+  gap: 12px;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
 .results-content .dashboard-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .results-content .warning-panel {
   grid-column: 1 / -1;
+}
+
+.results-content .explanation-market-risk-grid .warning-panel {
+  grid-column: auto;
 }
 
 :where(button, input, select):focus-visible {
@@ -2099,6 +2346,10 @@ th {
 
   .strategy-analysis-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .explanation-market-risk-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

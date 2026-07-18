@@ -10,6 +10,25 @@ import { CHART_RANGES, DEFAULT_DASHBOARD_STATE, STOCKS } from "../constants/dash
 import { createCandlestickData, createVolumeData, filterPricesByRange } from "../utils/chartUtils.js";
 import { formatChartDate, formatCompactNumber, formatFixed } from "../utils/formatters.js";
 
+const MIN_VISIBLE_LOGICAL_SLOTS = 12;
+const VIEWPORT_EDGE_PADDING_PIXELS = 36;
+
+function setCandlestickViewport(chart, pointCount, containerWidth) {
+  if (!chart || pointCount <= 0) {
+    return;
+  }
+
+  const safeContainerWidth = Math.max(1, containerWidth);
+  const edgePadding = Math.max(1, (pointCount * VIEWPORT_EDGE_PADDING_PIXELS) / safeContainerWidth);
+  const minimumSlotPadding = Math.max(0, (MIN_VISIBLE_LOGICAL_SLOTS - pointCount) / 2);
+  const logicalPadding = Math.max(edgePadding, minimumSlotPadding);
+
+  chart.timeScale().setVisibleLogicalRange({
+    from: -logicalPadding,
+    to: pointCount - 1 + logicalPadding,
+  });
+}
+
 function CandlestickTooltip({ tooltip }) {
   const { price } = tooltip;
 
@@ -36,6 +55,7 @@ export default function CandlestickChart({ prices, priceError, symbol }) {
   const [chartTooltip, setChartTooltip] = useState(null);
 
   const visiblePrices = useMemo(() => filterPricesByRange(prices, selectedRange), [prices, selectedRange]);
+  const hasMarketData = prices.length > 0;
   visiblePricesRef.current = visiblePrices;
   const latestPrice = visiblePrices[visiblePrices.length - 1] ?? prices[prices.length - 1] ?? null;
   const displayedPrice = hoveredPrice ?? latestPrice;
@@ -48,33 +68,36 @@ export default function CandlestickChart({ prices, priceError, symbol }) {
   }, [symbol]);
 
   useEffect(() => {
-    if (!chartContainerRef.current || chartError) {
+    if (!chartContainerRef.current || chartError || !hasMarketData) {
       return undefined;
     }
 
     const chart = createChart(chartContainerRef.current, {
       autoSize: true,
-      height: 560,
+      height: 320,
       layout: {
-        background: { type: ColorType.Solid, color: "#151a24" },
+        background: { type: ColorType.Solid, color: "#07131c" },
         textColor: "#cbd5e1",
-        fontFamily: "Arial, sans-serif",
+        fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
         attributionLogo: false,
       },
       localization: { locale: "en-US", dateFormat: "MMM dd, yyyy" },
-      grid: { vertLines: { color: "#2a3342", style: 1 }, horzLines: { color: "#2f3948" } },
+      grid: {
+        vertLines: { color: "rgba(71, 91, 119, 0.25)", style: 1 },
+        horzLines: { color: "rgba(71, 91, 119, 0.32)" },
+      },
       crosshair: {
         mode: CrosshairMode.Normal,
         vertLine: { color: "#94a3b8", labelBackgroundColor: "#374151", style: 2 },
         horzLine: { color: "#94a3b8", labelBackgroundColor: "#374151", style: 2 },
       },
-      rightPriceScale: { borderVisible: false, entireTextOnly: true, minimumWidth: 92 },
+      rightPriceScale: { borderVisible: false, entireTextOnly: true, minimumWidth: 72 },
       timeScale: {
         borderVisible: false,
-        timeVisible: true,
+        timeVisible: false,
         secondsVisible: false,
         rightOffset: 8,
-        minimumHeight: 56,
+        minimumHeight: 34,
       },
     });
 
@@ -117,8 +140,8 @@ export default function CandlestickChart({ prices, priceError, symbol }) {
       const point = param.point ?? { x: 0, y: 0 };
       const chartWidth = chartContainerRef.current?.clientWidth ?? 0;
       const chartHeight = chartContainerRef.current?.clientHeight ?? 0;
-      const tooltipWidth = 260;
-      const tooltipHeight = 190;
+      const tooltipWidth = 220;
+      const tooltipHeight = 164;
       const x = point.x + tooltipWidth + 28 > chartWidth ? point.x - tooltipWidth - 18 : point.x + 18;
       const y = Math.max(14, Math.min(point.y - 82, chartHeight - tooltipHeight - 16));
       const price = {
@@ -143,7 +166,7 @@ export default function CandlestickChart({ prices, priceError, symbol }) {
       candleSeriesRef.current = null;
       volumeSeriesRef.current = null;
     };
-  }, [chartError]);
+  }, [chartError, hasMarketData]);
 
   useEffect(() => {
     if (!chartRef.current || !candleSeriesRef.current || !volumeSeriesRef.current) {
@@ -152,22 +175,31 @@ export default function CandlestickChart({ prices, priceError, symbol }) {
 
     candleSeriesRef.current.setData(createCandlestickData(visiblePrices));
     volumeSeriesRef.current.setData(createVolumeData(visiblePrices));
-    chartRef.current.timeScale().fitContent();
+    setCandlestickViewport(
+      chartRef.current,
+      visiblePrices.length,
+      chartContainerRef.current?.clientWidth ?? 0,
+    );
     setHoveredPrice(null);
     setChartTooltip(null);
   }, [visiblePrices]);
 
   return (
-    <section className="panel candlestick-panel">
+    <section className="panel candlestick-panel" aria-labelledby="candlestick-chart-title">
       <div className="candlestick-header">
         <div>
-          <h2>{stockLabel}</h2>
-          <div className="quote-line"><span className="quote-price">{formatFixed(latestPrice?.close)}</span></div>
+          <h2 id="candlestick-chart-title">{stockLabel}</h2>
+          <div className="quote-line">
+            <span>Latest close</span>
+            <strong className="quote-price">{formatFixed(latestPrice?.close)}</strong>
+          </div>
         </div>
         <div className="range-tabs" aria-label="Chart range">
           {CHART_RANGES.map((range) => (
             <button
               className={selectedRange === range.value ? "active" : ""}
+              aria-label={`Show ${range.label} price history`}
+              aria-pressed={selectedRange === range.value}
               key={range.value}
               type="button"
               onClick={() => setSelectedRange(range.value)}
@@ -190,10 +222,20 @@ export default function CandlestickChart({ prices, priceError, symbol }) {
       )}
 
       {chartError ? (
-        <div className="error">{chartError}</div>
+        <div className="candlestick-state error" role="alert">{chartError}</div>
+      ) : !hasMarketData ? (
+        <div className="candlestick-state" role="status">
+          <strong>No market data available</strong>
+          <span>No candlestick price history was returned for this stock.</span>
+        </div>
       ) : (
         <div className="candlestick-shell">
-          <div className="candlestick-chart" ref={chartContainerRef} />
+          <div
+            aria-label={`${stockLabel} candlestick price chart with volume, zoom, pan, and crosshair details`}
+            className="candlestick-chart"
+            ref={chartContainerRef}
+            role="img"
+          />
           {chartTooltip && <CandlestickTooltip tooltip={chartTooltip} />}
         </div>
       )}
