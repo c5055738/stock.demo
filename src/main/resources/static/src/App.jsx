@@ -3,10 +3,10 @@ import BacktestControls from "./components/BacktestControls.jsx";
 import CandlestickChart from "./components/CandlestickChart.jsx";
 import DashboardShell from "./components/DashboardShell.jsx";
 import MetricsSection from "./components/MetricsSection.jsx";
-import MovingAverageStrategyPanel from "./components/MovingAverageStrategyPanel.jsx";
 import PlainLanguagePanel from "./components/PlainLanguagePanel.jsx";
 import RiskWarningsPanel from "./components/RiskWarningsPanel.jsx";
 import ResultsWorkspace from "./components/ResultsWorkspace.jsx";
+import StrategyAnalysisSection from "./components/StrategyAnalysisSection.jsx";
 import TradeTable from "./components/TradeTable.jsx";
 import {
   DEFAULT_DASHBOARD_STATE,
@@ -217,7 +217,7 @@ function App() {
         symbol={symbol}
       >
         <MetricsSection chartSpecs={metricChartSpecs} metrics={metrics} />
-        <MovingAverageStrategyPanel result={result} />
+        <StrategyAnalysisSection result={result} />
 
         <section className="dashboard-grid">
           <PlainLanguagePanel
