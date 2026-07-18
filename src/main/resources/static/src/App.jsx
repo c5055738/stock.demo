@@ -217,7 +217,7 @@ function App() {
         symbol={symbol}
       >
         <MetricsSection chartSpecs={metricChartSpecs} metrics={metrics} />
-        <MovingAverageStrategyPanel />
+        <MovingAverageStrategyPanel result={result} />
 
         <section className="dashboard-grid">
           <PlainLanguagePanel
