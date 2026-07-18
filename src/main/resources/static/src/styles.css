@@ -1709,8 +1709,9 @@ th {
 
 .headline-metrics .win-rate-card .metric-value {
   margin: 6px 0 8px;
+  color: var(--danger);
   font-size: clamp(30px, 2.55vw, 40px);
-  text-shadow: 0 0 14px rgba(32, 227, 138, 0.28);
+  text-shadow: 0 0 14px rgba(248, 113, 113, 0.28);
 }
 
 .headline-metrics .metric-footer {
