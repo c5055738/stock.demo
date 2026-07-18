@@ -28,16 +28,8 @@ export default function BacktestControls({
   symbol,
 }) {
   return (
-    <section className="strategy-banner">
-      <div className="strategy-title">
-        <span className="strategy-icon">↗</span>
-        <div>
-          <h1>Stock Strategy Backtest</h1>
-          <p>{selectedStock.label}</p>
-        </div>
-      </div>
-
-      <form className="form-row" onSubmit={onSubmit}>
+    <section className="top-controls-panel" aria-label={`Backtest controls for ${selectedStock.label}`}>
+      <form className="top-controls-form" onSubmit={onSubmit}>
         <div className="form-group">
           <label htmlFor="symbol">Stock</label>
           <select id="symbol" value={symbol} onChange={(event) => onSymbolChange(event.target.value)}>
@@ -51,7 +43,12 @@ export default function BacktestControls({
 
         <div className="form-group">
           <label htmlFor="strategyPreset">Strategy Preset</label>
-          <select id="strategyPreset" value={preset} onChange={(event) => onPresetChange(event.target.value)}>
+          <select
+            aria-describedby={presetDescription ? "presetDescription" : undefined}
+            id="strategyPreset"
+            value={preset}
+            onChange={(event) => onPresetChange(event.target.value)}
+          >
             {STRATEGY_PRESETS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -107,8 +104,8 @@ export default function BacktestControls({
         </div>
 
         <div className="form-group quick-range-group">
-          <label>Quick Range</label>
-          <div className="date-range-buttons" aria-label="Date custom range preset shortcuts">
+          <span className="control-label" id="quickRangeLabel">Quick Range</span>
+          <div className="date-range-buttons" aria-labelledby="quickRangeLabel">
             {DATE_QUICK_RANGES.map((range) => (
               <button
                 className={activeDateRange === range.value ? "active" : ""}
@@ -123,11 +120,11 @@ export default function BacktestControls({
           </div>
         </div>
 
-        <button type="submit" disabled={isLoading || !startDate || !endDate}>
+        <button className="run-backtest-button" type="submit" aria-busy={isLoading} disabled={isLoading || !startDate || !endDate}>
           {isLoading ? "Running..." : "Run Backtest"}
         </button>
 
-        {presetDescription && <div className="preset-desc">{presetDescription}</div>}
+        {presetDescription && <div className="preset-desc" id="presetDescription">{presetDescription}</div>}
       </form>
     </section>
   );

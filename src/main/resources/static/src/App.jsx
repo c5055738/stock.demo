@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import BacktestControls from "./components/BacktestControls.jsx";
 import CandlestickChart from "./components/CandlestickChart.jsx";
+import DashboardShell from "./components/DashboardShell.jsx";
 import MetricsSection from "./components/MetricsSection.jsx";
 import MovingAverageStrategyPanel from "./components/MovingAverageStrategyPanel.jsx";
 import PlainLanguagePanel from "./components/PlainLanguagePanel.jsx";
 import RiskWarningsPanel from "./components/RiskWarningsPanel.jsx";
-import Sidebar from "./components/Sidebar.jsx";
+import ResultsWorkspace from "./components/ResultsWorkspace.jsx";
 import TradeTable from "./components/TradeTable.jsx";
 import {
   DEFAULT_DASHBOARD_STATE,
@@ -176,9 +177,8 @@ function App() {
   const visibleError = backtestError || stockPricesError;
 
   return (
-    <div className="app-shell">
-      <Sidebar />
-      <main className="dashboard">
+    <DashboardShell
+      controls={(
         <BacktestControls
           activeDateRange={activeDateRange}
           dateBounds={dateBounds}
@@ -206,8 +206,16 @@ function App() {
           startDate={startDate}
           symbol={symbol}
         />
-
-        {visibleError && <div className="error">{visibleError}</div>}
+      )}
+    >
+      <ResultsWorkspace
+        endDate={endDate}
+        error={visibleError}
+        isLoading={isLoading || arePricesLoading}
+        result={result}
+        startDate={startDate}
+        symbol={symbol}
+      >
         <MetricsSection chartSpecs={metricChartSpecs} metrics={metrics} />
         <MovingAverageStrategyPanel />
 
@@ -223,8 +231,8 @@ function App() {
         </section>
 
         {result && <TradeTable trades={result.trades ?? []} />}
-      </main>
-    </div>
+      </ResultsWorkspace>
+    </DashboardShell>
   );
 }
 
