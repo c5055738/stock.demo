@@ -299,7 +299,7 @@ function MovingAverageChart({ longMovingAverageSeries, marketPriceSeries, shortM
           <div className="moving-average-zoom-controls" aria-label="Moving average chart zoom controls">
             <button aria-label="Zoom in" onClick={handleZoomIn} title="Zoom in" type="button">+</button>
             <button aria-label="Zoom out" onClick={handleZoomOut} title="Zoom out" type="button">−</button>
-            <button onClick={handleResetZoom} type="button">Reset zoom</button>
+            <button aria-label="Reset moving average chart zoom" onClick={handleResetZoom} type="button">Reset zoom</button>
           </div>
         </div>
       </div>

@@ -108,6 +108,7 @@ export default function BacktestControls({
           <div className="date-range-buttons" aria-labelledby="quickRangeLabel">
             {DATE_QUICK_RANGES.map((range) => (
               <button
+                aria-pressed={activeDateRange === range.value}
                 className={activeDateRange === range.value ? "active" : ""}
                 disabled={!dateBounds.min || !dateBounds.max}
                 key={range.value}

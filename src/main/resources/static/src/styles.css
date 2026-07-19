@@ -2449,6 +2449,32 @@ th {
   box-shadow: var(--focus-ring);
 }
 
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  padding: 9px 13px;
+  border: 1px solid #60a5fa;
+  border-radius: var(--radius-sm);
+  color: #ffffff;
+  background: #1d4ed8;
+  box-shadow: var(--shadow-panel);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-decoration: none;
+  transform: translateY(calc(-100% - 16px));
+  transition: transform 120ms ease;
+}
+
+.skip-link:focus-visible {
+  outline: 2px solid #bfdbfe;
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+  transform: translateY(0);
+}
+
 @keyframes shell-spin {
   to {
     transform: rotate(360deg);
@@ -2481,6 +2507,10 @@ th {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .results-content .headline-metrics > :last-child {
+    grid-column: 1 / -1;
+  }
+
   .dashboard-top-area {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2498,14 +2528,56 @@ th {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .strategy-analysis-grid > .strategy-analysis-row > *,
+  .strategy-analysis-grid > .oos-panel,
+  .strategy-analysis-grid > .benchmark-comparison-panel {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+  }
+
   .explanation-market-risk-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .explanation-market-risk-grid > *,
+  .explanation-market-risk-grid .text-panel {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+  }
+}
+
+@media (max-width: 900px) {
+  .moving-average-header-row {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .moving-average-toolbar {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .moving-average-zoom-hint {
+    flex: 1 1 125px;
+    white-space: normal;
+  }
+
+  .moving-average-zoom-controls {
+    margin-left: 0;
   }
 }
 
 @media (max-width: 767px) {
   .results-content .headline-metrics {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .results-content .headline-metrics > :last-child {
+    grid-column: auto;
   }
 
   .dashboard-header-inner {
@@ -2545,12 +2617,144 @@ th {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .top-controls-form select,
+  .top-controls-form input,
+  .top-controls-form .date-range-buttons,
+  .top-controls-form .run-backtest-button {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .top-controls-form select,
+  .top-controls-form input,
+  .top-controls-form .date-range-buttons button,
+  .top-controls-form .run-backtest-button {
+    min-height: 44px;
+  }
+
   .results-content .dashboard-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .strategy-analysis-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .strategy-performance-panel,
+  .moving-average-panel,
+  .oos-panel,
+  .benchmark-comparison-panel {
+    width: 100%;
+    max-width: 100%;
+    min-height: 0;
+    height: auto;
+  }
+
+  .strategy-performance-tip {
+    margin-top: 18px;
+  }
+
+  .moving-average-panel {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .moving-average-header-row {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .moving-average-toolbar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .moving-average-zoom-hint {
+    flex: 1 1 125px;
+    white-space: normal;
+  }
+
+  .moving-average-zoom-controls {
+    margin-left: 0;
+  }
+
+  .moving-average-zoom-controls button {
+    min-width: 32px;
+    min-height: 32px;
+  }
+
+  .moving-average-chart-frame {
+    height: 280px;
+  }
+
+  .explanation-market-risk-grid > *,
+  .explanation-market-risk-grid .text-panel,
+  .explanation-market-risk-grid .candlestick-panel {
+    width: 100%;
+    max-width: 100%;
+    min-height: 0;
+    height: auto;
+    overflow: visible;
+  }
+
+  .explanation-market-risk-grid .candlestick-panel {
+    padding: 10px;
+  }
+
+  .explanation-market-risk-grid .candlestick-header {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .explanation-market-risk-grid .range-tabs {
+    display: flex;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .explanation-market-risk-grid .range-tabs button {
+    min-width: 36px;
+    min-height: 36px;
+    flex: 1 1 36px;
+  }
+
+  .explanation-market-risk-grid .ohlc-strip {
+    overflow-wrap: anywhere;
+  }
+
+  .explanation-market-risk-grid .candlestick-shell {
+    width: 100%;
+    max-width: 100%;
+    height: 300px;
+    min-height: 300px;
+    padding-right: 0;
+    padding-bottom: 0;
+    flex: 0 0 auto;
+  }
+
+  .explanation-market-risk-grid .candlestick-chart {
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .explanation-market-risk-grid .candlestick-tooltip {
+    width: min(210px, calc(100% - 24px));
+    max-width: calc(100% - 24px);
+  }
+
+  .trade-details-header {
+    flex-wrap: wrap;
+  }
+
+  .trade-table-empty {
+    min-height: 130px;
+    padding: 18px 14px;
   }
 
   .results-content .warning-panel {
@@ -2563,6 +2767,65 @@ th {
 
   .state-message {
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  body {
+    min-width: 0;
+  }
+
+  .dashboard-top-area {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .dashboard-body {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .top-controls-panel,
+  .section-panel,
+  .trade-details-panel {
+    padding: 12px;
+  }
+
+  .dashboard-header-inner {
+    padding: 12px;
+  }
+
+  .moving-average-legend {
+    gap: 7px 12px;
+  }
+
+  .moving-average-chart-frame {
+    height: 260px;
+  }
+
+  .explanation-panel-header,
+  .risk-warning-header,
+  .trade-details-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .explanation-market-risk-grid .sample-size-label,
+  .trade-details-summary {
+    align-self: flex-start;
+  }
+
+  .explanation-market-risk-grid .candlestick-shell {
+    height: 280px;
+    min-height: 280px;
+  }
+
+  .trade-details-panel .trade-details-header h2 {
+    font-size: 18px;
+  }
+
+  .trade-table-empty {
+    min-height: 120px;
   }
 }
 

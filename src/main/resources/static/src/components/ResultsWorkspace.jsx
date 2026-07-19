@@ -42,7 +42,7 @@ export default function ResultsWorkspace({ children, endDate, error, isLoading, 
   }
 
   return (
-    <main className="results-workspace" aria-busy={!error && isLoading}>
+    <main id="main-results" className="results-workspace" aria-busy={!error && isLoading} tabIndex="-1">
       <SectionPanel
         className="workspace-intro"
         description={`${displayedSymbol} · ${dateDescription}`}
