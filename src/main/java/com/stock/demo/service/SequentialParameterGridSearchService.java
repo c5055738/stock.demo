@@ -7,7 +7,10 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class SequentialParameterGridSearchService {
@@ -20,11 +23,14 @@ public class SequentialParameterGridSearchService {
 
     private final ParameterAnalysisDataSplitter dataSplitter;
     private final ParameterCandidateEvaluator candidateEvaluator;
+    private final MovingAverageCalculator movingAverageCalculator;
 
     public SequentialParameterGridSearchService(ParameterAnalysisDataSplitter dataSplitter,
-                                                ParameterCandidateEvaluator candidateEvaluator) {
+                                                ParameterCandidateEvaluator candidateEvaluator,
+                                                MovingAverageCalculator movingAverageCalculator) {
         this.dataSplitter = dataSplitter;
         this.candidateEvaluator = candidateEvaluator;
+        this.movingAverageCalculator = movingAverageCalculator;
     }
 
     public ParameterGridSearchResult search(List<StockData> selectedMarketData) {
@@ -42,6 +48,7 @@ public class SequentialParameterGridSearchService {
                 calculationData.subList(COMMON_WARM_UP_MARKET_DAYS, calculationData.size())
         );
         LocalDate evaluationStartDate = calculationData.get(COMMON_WARM_UP_MARKET_DAYS).getDate();
+        Map<Integer, List<Double>> movingAverages = precomputeMovingAverages(calculationData);
         List<ParameterCandidateEvaluation> candidates = new ArrayList<>(EXPECTED_COMBINATION_COUNT);
 
         for (int shortPeriod = ParameterCandidateEvaluation.MIN_SHORT_PERIOD;
@@ -49,14 +56,16 @@ public class SequentialParameterGridSearchService {
              shortPeriod++) {
             for (int longPeriod = ParameterCandidateEvaluation.MIN_LONG_PERIOD;
                  longPeriod <= ParameterCandidateEvaluation.MAX_LONG_PERIOD;
-                 longPeriod++) {
+                longPeriod++) {
                 if (shortPeriod < longPeriod) {
-                    candidates.add(candidateEvaluator.evaluate(
+                    candidates.add(candidateEvaluator.evaluateWithPrecomputedMovingAverages(
                             calculationData,
                             evaluationData,
                             evaluationStartDate,
                             shortPeriod,
-                            longPeriod
+                            longPeriod,
+                            movingAverages.get(shortPeriod),
+                            movingAverages.get(longPeriod)
                     ));
                 }
             }
@@ -82,6 +91,17 @@ public class SequentialParameterGridSearchService {
                 lastDate(split.outOfSampleData()),
                 candidates
         );
+    }
+
+    private Map<Integer, List<Double>> precomputeMovingAverages(List<StockData> calculationData) {
+        Map<Integer, List<Double>> movingAverages = new LinkedHashMap<>();
+        for (int period = ParameterCandidateEvaluation.MIN_SHORT_PERIOD;
+             period <= ParameterCandidateEvaluation.MAX_LONG_PERIOD;
+             period++) {
+            List<Double> movingAverage = movingAverageCalculator.calculateMovingAverage(calculationData, period);
+            movingAverages.put(period, Collections.unmodifiableList(movingAverage));
+        }
+        return Collections.unmodifiableMap(movingAverages);
     }
 
     private ParameterGridSearchResult unavailable(ParameterAnalysisDataSplitter.MarketDataSplit split,

@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -242,6 +243,87 @@ class ParameterCandidateEvaluatorTest {
                 "volatility",
                 "maxDrawdown"
         }, componentNames);
+    }
+
+    @Test
+    void precomputedPathMatchesReferencePathAndAcceptsWarmUpNulls() {
+        List<StockData> calculationData = oscillatingPrices(260);
+        List<StockData> evaluationData = List.copyOf(calculationData.subList(200, calculationData.size()));
+        LocalDate evaluationStartDate = calculationData.get(200).getDate();
+        MovingAverageCalculator calculator = new MovingAverageCalculator();
+        ParameterCandidateEvaluator evaluator = evaluator();
+        List<Double> shortMovingAverage = Collections.unmodifiableList(
+                calculator.calculateMovingAverage(calculationData, 5)
+        );
+        List<Double> longMovingAverage = Collections.unmodifiableList(
+                calculator.calculateMovingAverage(calculationData, 20)
+        );
+        List<Double> shortSnapshot = new ArrayList<>(shortMovingAverage);
+        List<Double> longSnapshot = new ArrayList<>(longMovingAverage);
+
+        ParameterCandidateEvaluation reference = evaluator.evaluate(
+                calculationData, evaluationData, evaluationStartDate, 5, 20
+        );
+        ParameterCandidateEvaluation precomputed = evaluator.evaluateWithPrecomputedMovingAverages(
+                calculationData,
+                evaluationData,
+                evaluationStartDate,
+                5,
+                20,
+                shortMovingAverage,
+                longMovingAverage
+        );
+
+        assertEquals(reference, precomputed);
+        assertTrue(shortMovingAverage.subList(0, 4).stream().allMatch(value -> value == null));
+        assertTrue(longMovingAverage.subList(0, 19).stream().allMatch(value -> value == null));
+        assertEquals(shortSnapshot, shortMovingAverage);
+        assertEquals(longSnapshot, longMovingAverage);
+    }
+
+    @Test
+    void precomputedPathRejectsInvalidMovingAverageInputs() {
+        List<StockData> calculationData = prices(230);
+        List<StockData> evaluationData = List.copyOf(calculationData.subList(200, calculationData.size()));
+        LocalDate evaluationStartDate = calculationData.get(200).getDate();
+        MovingAverageCalculator calculator = new MovingAverageCalculator();
+        List<Double> shortMovingAverage = calculator.calculateMovingAverage(calculationData, 5);
+        List<Double> longMovingAverage = calculator.calculateMovingAverage(calculationData, 20);
+        ParameterCandidateEvaluator evaluator = evaluator();
+
+        assertThrows(IllegalArgumentException.class, () -> evaluator.evaluateWithPrecomputedMovingAverages(
+                calculationData, evaluationData, evaluationStartDate, 5, 20, null, longMovingAverage
+        ));
+        assertThrows(IllegalArgumentException.class, () -> evaluator.evaluateWithPrecomputedMovingAverages(
+                calculationData, evaluationData, evaluationStartDate, 5, 20, shortMovingAverage, null
+        ));
+        assertThrows(IllegalArgumentException.class, () -> evaluator.evaluateWithPrecomputedMovingAverages(
+                calculationData,
+                evaluationData,
+                evaluationStartDate,
+                5,
+                20,
+                shortMovingAverage.subList(0, shortMovingAverage.size() - 1),
+                longMovingAverage
+        ));
+        assertThrows(IllegalArgumentException.class, () -> evaluator.evaluateWithPrecomputedMovingAverages(
+                calculationData,
+                evaluationData,
+                evaluationStartDate,
+                5,
+                20,
+                shortMovingAverage,
+                longMovingAverage.subList(0, longMovingAverage.size() - 1)
+        ));
+        assertThrows(IllegalArgumentException.class, () -> evaluator.evaluateWithPrecomputedMovingAverages(
+                calculationData,
+                evaluationData,
+                evaluationStartDate,
+                20,
+                20,
+                longMovingAverage,
+                longMovingAverage
+        ));
     }
 
     private ParameterCandidateEvaluator evaluator() {

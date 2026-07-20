@@ -7,12 +7,17 @@ import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -162,8 +167,62 @@ class SequentialParameterGridSearchServiceTest {
         assertEquals(Set.of(callingThreadId), evaluator.threadIds);
     }
 
+    @Test
+    void completeSearchCalculatesEveryRequiredMovingAverageExactlyOnce() {
+        RecordingMovingAverageCalculator calculator = new RecordingMovingAverageCalculator();
+        DeterministicEvaluator evaluator = new DeterministicEvaluator();
+        List<StockData> selectedData = prices(300);
+
+        service(evaluator, calculator).search(selectedData);
+
+        assertEquals(196, calculator.periods.size());
+        assertEquals(java.util.stream.IntStream.rangeClosed(5, 200).boxed().toList(), calculator.periods);
+        assertTrue(calculator.calculationData.stream()
+                .allMatch(data -> data == calculator.calculationData.get(0)));
+        assertEquals(210, calculator.calculationData.get(0).size());
+        assertEquals(selectedData.subList(0, 210), calculator.calculationData.get(0));
+        assertEquals(7_830, evaluator.callCount);
+        assertEquals(196, evaluator.movingAverageIdentities.size());
+    }
+
+    @Test
+    void independentSearchCallsDoNotShareMovingAverageSequences() {
+        RecordingMovingAverageCalculator calculator = new RecordingMovingAverageCalculator();
+        DeterministicEvaluator evaluator = new DeterministicEvaluator();
+        SequentialParameterGridSearchService service = service(evaluator, calculator);
+        List<StockData> selectedData = prices(300);
+
+        ParameterGridSearchResult firstResult = service.search(selectedData);
+        ParameterGridSearchResult secondResult = service.search(selectedData);
+        List<String> firstOrder = pairs(firstResult.candidates());
+        List<String> secondOrder = pairs(secondResult.candidates());
+
+        assertEquals(firstOrder, secondOrder);
+        assertNotSame(firstResult.candidates().get(0), secondResult.candidates().get(0));
+        assertEquals(392, calculator.periods.size());
+        Map<Integer, Long> callsByPeriod = calculator.periods.stream()
+                .collect(java.util.stream.Collectors.groupingBy(
+                        period -> period,
+                        LinkedHashMap::new,
+                        java.util.stream.Collectors.counting()
+                ));
+        assertEquals(196, callsByPeriod.size());
+        assertTrue(callsByPeriod.values().stream().allMatch(count -> count == 2));
+        assertEquals(15_660, evaluator.callCount);
+        assertEquals(392, evaluator.movingAverageIdentities.size());
+    }
+
     private SequentialParameterGridSearchService service(ParameterCandidateEvaluator evaluator) {
-        return new SequentialParameterGridSearchService(new ParameterAnalysisDataSplitter(), evaluator);
+        return service(evaluator, new MovingAverageCalculator());
+    }
+
+    private SequentialParameterGridSearchService service(ParameterCandidateEvaluator evaluator,
+                                                         MovingAverageCalculator movingAverageCalculator) {
+        return new SequentialParameterGridSearchService(
+                new ParameterAnalysisDataSplitter(),
+                evaluator,
+                movingAverageCalculator
+        );
     }
 
     private List<String> pairs(List<ParameterCandidateEvaluation> candidates) {
@@ -185,19 +244,26 @@ class SequentialParameterGridSearchServiceTest {
     private static class DeterministicEvaluator extends ParameterCandidateEvaluator {
         private int callCount;
         private final Set<Long> threadIds = new HashSet<>();
+        private final Set<List<Double>> movingAverageIdentities =
+                Collections.newSetFromMap(new IdentityHashMap<>());
 
         private DeterministicEvaluator() {
             super(new MovingAverageCalculator(), new TradeGenerator(), new StrategyPerformanceCalculator());
         }
 
         @Override
-        public ParameterCandidateEvaluation evaluate(List<StockData> calculationData,
-                                                       List<StockData> evaluationData,
-                                                       LocalDate evaluationStartDate,
-                                                       int shortPeriod,
-                                                       int longPeriod) {
+        ParameterCandidateEvaluation evaluateWithPrecomputedMovingAverages(
+                List<StockData> calculationData,
+                List<StockData> evaluationData,
+                LocalDate evaluationStartDate,
+                int shortPeriod,
+                int longPeriod,
+                List<Double> shortMovingAverage,
+                List<Double> longMovingAverage) {
             callCount++;
             threadIds.add(Thread.currentThread().threadId());
+            movingAverageIdentities.add(shortMovingAverage);
+            movingAverageIdentities.add(longMovingAverage);
             double inSampleMarker = calculationData.get(0).getClose()
                     + calculationData.get(calculationData.size() - 1).getClose();
             return new ParameterCandidateEvaluation(
@@ -210,6 +276,18 @@ class SequentialParameterGridSearchServiceTest {
                     0,
                     0
             );
+        }
+    }
+
+    private static class RecordingMovingAverageCalculator extends MovingAverageCalculator {
+        private final List<Integer> periods = new ArrayList<>();
+        private final List<List<StockData>> calculationData = new ArrayList<>();
+
+        @Override
+        public List<Double> calculateMovingAverage(List<StockData> stockDataList, int period) {
+            periods.add(period);
+            calculationData.add(stockDataList);
+            return super.calculateMovingAverage(stockDataList, period);
         }
     }
 }

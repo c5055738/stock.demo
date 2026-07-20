@@ -39,6 +39,30 @@ public class ParameterCandidateEvaluator {
                 calculationData,
                 longPeriod
         );
+
+        return evaluateWithPrecomputedMovingAverages(
+                calculationData,
+                evaluationData,
+                evaluationStartDate,
+                shortPeriod,
+                longPeriod,
+                shortMovingAverage,
+                longMovingAverage
+        );
+    }
+
+    ParameterCandidateEvaluation evaluateWithPrecomputedMovingAverages(
+            List<StockData> calculationData,
+            List<StockData> evaluationData,
+            LocalDate evaluationStartDate,
+            int shortPeriod,
+            int longPeriod,
+            List<Double> shortMovingAverage,
+            List<Double> longMovingAverage) {
+        validate(calculationData, evaluationData, evaluationStartDate, shortPeriod, longPeriod);
+        validateMovingAverage(shortMovingAverage, calculationData.size(), "Short");
+        validateMovingAverage(longMovingAverage, calculationData.size(), "Long");
+
         List<Trade> completedTrades = tradeGenerator.generate(
                 calculationData,
                 shortMovingAverage,
@@ -60,6 +84,17 @@ public class ParameterCandidateEvaluator {
                 metrics.getVolatility(),
                 metrics.getMaxDrawdown()
         );
+    }
+
+    private void validateMovingAverage(List<Double> movingAverage,
+                                       int expectedSize,
+                                       String name) {
+        if (movingAverage == null) {
+            throw new IllegalArgumentException(name + " moving average must not be null.");
+        }
+        if (movingAverage.size() != expectedSize) {
+            throw new IllegalArgumentException(name + " moving average must match calculation data size.");
+        }
     }
 
     private void validate(List<StockData> calculationData,
