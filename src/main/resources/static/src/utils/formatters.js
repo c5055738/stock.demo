@@ -2,6 +2,19 @@ export function formatPercentage(value) {
   return value === undefined || value === null ? "-" : `${value}%`;
 }
 
+export function formatAnalysisPercentage(value, digits = 2) {
+  return typeof value === "number" && Number.isFinite(value) ? `${value.toFixed(digits)}%` : "—";
+}
+
+export function formatPercentagePoints(value, digits = 2) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return "—";
+  }
+
+  const prefix = value > 0 ? "+" : "";
+  return `${prefix}${value.toFixed(digits)} pp`;
+}
+
 export function formatFixed(value, digits = 2) {
   return typeof value === "number" ? value.toFixed(digits) : "-";
 }

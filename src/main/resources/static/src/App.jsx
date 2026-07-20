@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import BacktestControls from "./components/BacktestControls.jsx";
 import DashboardShell from "./components/DashboardShell.jsx";
 import ExplanationMarketRiskSection from "./components/ExplanationMarketRiskSection.jsx";
+import HistoricalParameterAnalysisPanel from "./components/HistoricalParameterAnalysisPanel.jsx";
 import MetricsSection from "./components/MetricsSection.jsx";
 import ResultsWorkspace from "./components/ResultsWorkspace.jsx";
 import StrategyAnalysisSection from "./components/StrategyAnalysisSection.jsx";
@@ -14,6 +15,7 @@ import {
   STRATEGY_PRESET_VALUES,
 } from "./constants/dashboardConfig.js";
 import { useBacktest } from "./hooks/useBacktest.js";
+import { useParameterRobustness } from "./hooks/useParameterRobustness.js";
 import { useStockPrices } from "./hooks/useStockPrices.js";
 import { createMetricChartSpecs } from "./utils/chartUtils.js";
 import { subtractYears } from "./utils/dateUtils.js";
@@ -28,6 +30,7 @@ function App() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [activeDateRange, setActiveDateRange] = useState(DEFAULT_DASHBOARD_STATE.dateRange);
+  const advancedAnalysisPanelRef = useRef(null);
 
   const { prices, error: stockPricesError, isLoading: arePricesLoading } = useStockPrices(symbol);
   const dateBounds = useMemo(
@@ -35,6 +38,17 @@ function App() {
     [prices],
   );
   const { result, error: backtestError, isLoading, runBacktest, resetBacktest } = useBacktest(dateBounds);
+  const {
+    result: robustnessResult,
+    error: robustnessError,
+    isLoading: isRobustnessLoading,
+    analyseParameterRobustness,
+    resetParameterRobustness,
+  } = useParameterRobustness();
+
+  useEffect(() => {
+    resetParameterRobustness();
+  }, [endDate, resetParameterRobustness, startDate, symbol]);
 
   useEffect(() => {
     setStartDate("");
@@ -115,6 +129,19 @@ function App() {
     runBacktest({ symbol, shortPeriod, longPeriod, startDate, endDate });
   }
 
+  function handleAnalyseParameterRobustness() {
+    analyseParameterRobustness({ symbol, startDate, endDate });
+
+    requestAnimationFrame(() => {
+      const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      advancedAnalysisPanelRef.current?.scrollIntoView({
+        behavior: prefersReducedMotion ? "auto" : "smooth",
+        block: "start",
+      });
+    });
+  }
+
   const selectedStock = STOCKS.find((stock) => stock.value === symbol) ?? STOCKS[0];
   const supportingMetrics = useMemo(() => getSupportingTradeMetrics(result), [result]);
   const metricChartSpecs = useMemo(() => createMetricChartSpecs(result), [result]);
@@ -179,7 +206,9 @@ function App() {
           dateBounds={dateBounds}
           endDate={endDate}
           isLoading={isLoading}
+          isRobustnessLoading={isRobustnessLoading}
           longPeriod={longPeriod}
+          onAnalyseParameterRobustness={handleAnalyseParameterRobustness}
           onDateRangeChange={handleQuickDateRange}
           onEndDateChange={(value) => {
             setEndDate(value);
@@ -213,6 +242,13 @@ function App() {
       >
         <MetricsSection chartSpecs={metricChartSpecs} metrics={metrics} />
         <StrategyAnalysisSection result={result} />
+
+        <HistoricalParameterAnalysisPanel
+          error={robustnessError}
+          isLoading={isRobustnessLoading}
+          panelRef={advancedAnalysisPanelRef}
+          result={robustnessResult}
+        />
 
         <ExplanationMarketRiskSection
           completedTrades={result?.numberOfTrades ?? 0}
