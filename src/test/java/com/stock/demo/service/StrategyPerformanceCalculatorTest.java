@@ -161,6 +161,45 @@ class StrategyPerformanceCalculatorTest {
         assertEquals(121.0, metrics.getStrategyEquityCurve().get(4).value());
     }
 
+    @Test
+    void publicCalculateContinuesToRoundHeadlineScalarsToTwoDecimals() {
+        List<StockData> precisionPrices = prices(100, 101.2345, 99.8765, 100.5678);
+        Trade trade = new Trade(START, START.plusDays(3), 100, 100.5678);
+        StrategyPerformanceMetrics unrounded = calculator.calculateUnroundedMetrics(
+                precisionPrices,
+                List.of(trade)
+        );
+
+        StrategyPerformanceMetrics rounded = calculator.calculate(precisionPrices, List.of(trade));
+
+        assertEquals(100, rounded.getWinRate());
+        assertEquals(0.57, rounded.getAverageReturn());
+        assertEquals(0.57, rounded.getGrossTotalReturn());
+        assertEquals(round(unrounded.getVolatility(), 2), rounded.getVolatility());
+        assertEquals(round(unrounded.getMaxDrawdown(), 2), rounded.getMaxDrawdown());
+    }
+
+    @Test
+    void packagePrivateCalculationRetainsAdditionalScalarPrecision() {
+        List<StockData> precisionPrices = prices(100, 101.2345, 99.8765, 100.5678);
+        Trade trade = new Trade(START, START.plusDays(3), 100, 100.5678);
+
+        StrategyPerformanceMetrics unrounded = calculator.calculateUnroundedMetrics(
+                precisionPrices,
+                List.of(trade)
+        );
+        StrategyPerformanceMetrics rounded = calculator.calculate(precisionPrices, List.of(trade));
+
+        assertEquals(0.5678, unrounded.getGrossTotalReturn(), 1.0e-10);
+        assertEquals(0.5678, unrounded.getAverageReturn(), 1.0e-10);
+        assertEquals(round(unrounded.getGrossTotalReturn(), 2), rounded.getGrossTotalReturn());
+        assertEquals(round(unrounded.getVolatility(), 2), rounded.getVolatility());
+        assertEquals(round(unrounded.getMaxDrawdown(), 2), rounded.getMaxDrawdown());
+        assertTrue(Math.abs(unrounded.getGrossTotalReturn() - rounded.getGrossTotalReturn()) > 1.0e-6);
+        assertTrue(Math.abs(unrounded.getVolatility() - rounded.getVolatility()) > 1.0e-6);
+        assertTrue(Math.abs(unrounded.getMaxDrawdown() - rounded.getMaxDrawdown()) > 1.0e-6);
+    }
+
     private Trade trade(int buyDay, int sellDay, double buyPrice, double sellPrice) {
         return new Trade(START.plusDays(buyDay), START.plusDays(sellDay), buyPrice, sellPrice);
     }

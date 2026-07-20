@@ -17,6 +17,17 @@ public class StrategyPerformanceCalculator {
     static final int ROLLING_VOLATILITY_WINDOW = 20;
 
     public StrategyPerformanceMetrics calculate(List<StockData> stockDataList, List<Trade> completedTrades) {
+        return calculateMetrics(stockDataList, completedTrades, true);
+    }
+
+    StrategyPerformanceMetrics calculateUnroundedMetrics(List<StockData> stockDataList,
+                                                          List<Trade> completedTrades) {
+        return calculateMetrics(stockDataList, completedTrades, false);
+    }
+
+    private StrategyPerformanceMetrics calculateMetrics(List<StockData> stockDataList,
+                                                         List<Trade> completedTrades,
+                                                         boolean roundScalarMetrics) {
         List<StockData> prices = stockDataList == null ? List.of() : stockDataList;
         List<Trade> trades = completedTrades == null ? List.of() : completedTrades;
 
@@ -39,16 +50,20 @@ public class StrategyPerformanceCalculator {
 
         return new StrategyPerformanceMetrics(
                 numberOfTrades,
-                round(winRate, 2),
-                round(averageReturn, 2),
-                round(grossTotalReturn, 2),
-                round(volatility, 2),
-                round(drawdownCalculation.maximumDrawdown(), 2),
+                scalarMetric(winRate, roundScalarMetrics),
+                scalarMetric(averageReturn, roundScalarMetrics),
+                scalarMetric(grossTotalReturn, roundScalarMetrics),
+                scalarMetric(volatility, roundScalarMetrics),
+                scalarMetric(drawdownCalculation.maximumDrawdown(), roundScalarMetrics),
                 equityCalculation.strategyEquityCurve(),
                 equityCalculation.dailyStrategyReturns(),
                 drawdownCalculation.drawdownSeries(),
                 rollingVolatilitySeries
         );
+    }
+
+    private double scalarMetric(double value, boolean roundScalarMetrics) {
+        return roundScalarMetrics ? round(value, 2) : value;
     }
 
     public double calculateGrossTotalReturn(List<Trade> trades) {
