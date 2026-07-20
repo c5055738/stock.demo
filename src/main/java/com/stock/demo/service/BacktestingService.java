@@ -66,19 +66,15 @@ public class BacktestingService {
                                       TransactionCostSettings costSettings) {
         validatePeriods(shortPeriod, longPeriod);
 
-        String cleanedSymbol = symbol.toUpperCase();
-        String filename = cleanedSymbol + ".csv";
-
-        List<StockData> allStockData = csvLoader.loadStockData(filename);
-        validateDateRange(startDate, endDate, allStockData);
-
-        LocalDate appliedStartDate = startDate != null ? startDate : allStockData.get(0).getDate();
-        LocalDate appliedEndDate = endDate != null ? endDate : allStockData.get(allStockData.size() - 1).getDate();
-        List<StockData> stockDataList = filterStockDataByDateRange(allStockData, appliedStartDate, appliedEndDate);
+        List<StockData> stockDataList = loadSelectedMarketData(symbol, startDate, endDate);
 
         if (stockDataList.size() < longPeriod) {
             throw new RuntimeException("The selected date range is too short for the selected long moving average period.");
         }
+
+        String cleanedSymbol = symbol.toUpperCase();
+        LocalDate appliedStartDate = startDate != null ? startDate : stockDataList.get(0).getDate();
+        LocalDate appliedEndDate = endDate != null ? endDate : stockDataList.get(stockDataList.size() - 1).getDate();
 
         List<Double> shortMovingAverage =
                 movingAverageCalculator.calculateMovingAverage(stockDataList, shortPeriod);
@@ -131,6 +127,22 @@ public class BacktestingService {
                 explanation,
                 warning
         );
+    }
+
+    public List<StockData> loadSelectedMarketData(
+            String symbol,
+            LocalDate startDate,
+            LocalDate endDate
+    ) {
+        String cleanedSymbol = symbol.toUpperCase();
+        String filename = cleanedSymbol + ".csv";
+
+        List<StockData> allStockData = csvLoader.loadStockData(filename);
+        validateDateRange(startDate, endDate, allStockData);
+
+        LocalDate appliedStartDate = startDate != null ? startDate : allStockData.get(0).getDate();
+        LocalDate appliedEndDate = endDate != null ? endDate : allStockData.get(allStockData.size() - 1).getDate();
+        return filterStockDataByDateRange(allStockData, appliedStartDate, appliedEndDate);
     }
 
     private void validatePeriods(int shortPeriod, int longPeriod) {
