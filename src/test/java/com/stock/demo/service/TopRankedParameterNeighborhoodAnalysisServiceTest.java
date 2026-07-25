@@ -71,10 +71,9 @@ class TopRankedParameterNeighborhoodAnalysisServiceTest {
     }
 
     @Test
-    void rankOneStepSixteenCandidateIsUsedAsCenter() {
+    void singularStepSixteenCandidateIsUsedAsCenter() {
         ParameterCandidateEvaluation rankOne = candidate(12, 50, 6, 20);
-        ParameterCandidateEvaluation rankTwo = candidate(5, 20, 6, 100);
-        ParameterPerformanceComparisonResult comparison = comparisons(rankOne, rankTwo);
+        ParameterPerformanceComparisonResult comparison = comparison(rankOne);
 
         ParameterNeighborhoodAnalysisResult result = service.analyze(grid(
                 candidate(12, 50, 6, 20),
@@ -551,15 +550,14 @@ class TopRankedParameterNeighborhoodAnalysisServiceTest {
     }
 
     @Test
-    void sourceComparisonListIsNotModified() {
+    void sourceComparisonEvidenceIsNotModified() {
         ParameterCandidateEvaluation center = candidate(10, 30, 6, 20);
-        ParameterCandidateEvaluation second = candidate(5, 20, 6, 10);
-        ParameterPerformanceComparisonResult comparison = comparisons(center, second);
-        List<FrozenParameterPerformanceComparison> originalOrder = List.copyOf(comparison.comparisons());
+        ParameterPerformanceComparisonResult comparison = comparison(center);
+        FrozenParameterPerformanceComparison original = comparison.comparison();
 
         service.analyze(grid(center, candidate(11, 30, 6, 5)), comparison);
 
-        assertEquals(originalOrder, comparison.comparisons());
+        assertSame(original, comparison.comparison());
     }
 
     @Test
@@ -762,37 +760,32 @@ class TopRankedParameterNeighborhoodAnalysisServiceTest {
     }
 
     private ParameterPerformanceComparisonResult comparison(ParameterCandidateEvaluation center) {
-        return comparisons(center);
-    }
-
-    private ParameterPerformanceComparisonResult comparisons(ParameterCandidateEvaluation... candidates) {
-        List<FrozenParameterPerformanceComparison> comparisons = new ArrayList<>();
-        for (int index = 0; index < candidates.length; index++) {
-            ParameterCandidateEvaluation inSample = candidates[index];
-            ParameterCandidateEvaluation outOfSample = candidate(
-                    inSample.shortPeriod(),
-                    inSample.longPeriod(),
-                    0,
-                    0
-            );
-            Double retention = inSample.grossTotalReturn() > 0 ? 0.0 : null;
-            String reason = inSample.grossTotalReturn() > 0
-                    ? null
-                    : FrozenParameterPerformanceComparison.NON_POSITIVE_IN_SAMPLE_GROSS_RETURN;
-            comparisons.add(new FrozenParameterPerformanceComparison(
-                    index + 1,
-                    inSample,
-                    outOfSample,
-                    -inSample.grossTotalReturn(),
-                    retention,
-                    reason
-            ));
-        }
-        return new ParameterPerformanceComparisonResult(true, null, comparisons.size(), comparisons);
+        ParameterCandidateEvaluation outOfSample = candidate(
+                center.shortPeriod(),
+                center.longPeriod(),
+                0,
+                0
+        );
+        Double retention = center.grossTotalReturn() > 0 ? 0.0 : null;
+        String reason = center.grossTotalReturn() > 0
+                ? null
+                : FrozenParameterPerformanceComparison.NON_POSITIVE_IN_SAMPLE_GROSS_RETURN;
+        return new ParameterPerformanceComparisonResult(
+                true,
+                null,
+                new FrozenParameterPerformanceComparison(
+                        1,
+                        center,
+                        outOfSample,
+                        -center.grossTotalReturn(),
+                        retention,
+                        reason
+                )
+        );
     }
 
     private ParameterPerformanceComparisonResult unavailableComparison(String reason) {
-        return new ParameterPerformanceComparisonResult(false, reason, 0, List.of());
+        return new ParameterPerformanceComparisonResult(false, reason, null);
     }
 
     private ParameterCandidateEvaluation candidate(int shortPeriod,

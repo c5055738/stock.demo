@@ -8,9 +8,6 @@ import com.stock.demo.model.ParameterPerformanceComparisonResult;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -40,12 +37,10 @@ class TopRankedParameterPerformanceComparisonServiceTest {
     }
 
     @Test
-    void unavailableStepFifteenResultProducesZeroImmutableComparisons() {
+    void unavailableStepFifteenResultProducesNoComparison() {
         ParameterPerformanceComparisonResult result = service.compare(unavailable("NO_OUT_OF_SAMPLE_MARKET_DAYS"));
 
-        assertEquals(0, result.comparedCandidates());
-        assertTrue(result.comparisons().isEmpty());
-        assertThrows(UnsupportedOperationException.class, () -> result.comparisons().add(null));
+        assertNull(result.comparison());
     }
 
     @Test
@@ -144,46 +139,13 @@ class TopRankedParameterPerformanceComparisonServiceTest {
     }
 
     @Test
-    void allFiveEvaluationsProduceFiveComparisons() {
-        ParameterOutOfSampleEvaluationResult input = available(
-                evaluation(1, 5, 20, 6, 10, 3, 5),
-                evaluation(2, 6, 21, 6, 11, 3, 6),
-                evaluation(3, 7, 22, 6, 12, 3, 7),
-                evaluation(4, 8, 23, 6, 13, 3, 8),
-                evaluation(5, 9, 24, 6, 14, 3, 9)
-        );
-
-        ParameterPerformanceComparisonResult result = service.compare(input);
-
-        assertTrue(result.available());
-        assertEquals(5, result.comparedCandidates());
-        assertEquals(5, result.comparisons().size());
-    }
-
-    @Test
-    void existingRanksArePreserved() {
+    void availableResultContainsOnlyRankOneComparison() {
         ParameterPerformanceComparisonResult result = service.compare(available(
-                evaluation(1, 12, 50, 6, 10, 3, 5),
-                evaluation(2, 5, 20, 6, 10, 3, 5),
-                evaluation(3, 10, 40, 6, 10, 3, 5)
+                evaluation(1, 12, 50, 6, 10, 3, 5)
         ));
 
-        assertEquals(List.of(1, 2, 3), result.comparisons().stream()
-                .map(FrozenParameterPerformanceComparison::rank)
-                .toList());
-    }
-
-    @Test
-    void existingOrderIsPreservedDespiteDifferentOutOfSamplePerformance() {
-        FrozenParameterOutOfSampleEvaluation first = evaluation(1, 12, 50, 6, 10, 3, -100);
-        FrozenParameterOutOfSampleEvaluation second = evaluation(2, 5, 20, 6, 10, 3, 100);
-
-        ParameterPerformanceComparisonResult result = service.compare(available(first, second));
-
-        assertEquals(List.of(first.inSampleCandidate(), second.inSampleCandidate()),
-                result.comparisons().stream()
-                        .map(FrozenParameterPerformanceComparison::inSampleCandidate)
-                        .toList());
+        assertTrue(result.available());
+        assertEquals(1, result.comparison().rank());
     }
 
     @Test
@@ -232,38 +194,22 @@ class TopRankedParameterPerformanceComparisonServiceTest {
     }
 
     @Test
-    void sourceStepFifteenEvaluationsListIsNotReorderedOrModified() {
-        List<FrozenParameterOutOfSampleEvaluation> source = new ArrayList<>(List.of(
-                evaluation(1, 12, 50, 6, 10, 3, 2),
-                evaluation(2, 5, 20, 6, 10, 3, 8)
-        ));
-        List<FrozenParameterOutOfSampleEvaluation> originalOrder = List.copyOf(source);
+    void sourceStepFifteenEvaluationIsNotModified() {
+        FrozenParameterOutOfSampleEvaluation source = evaluation(1, 12, 50, 6, 10, 3, 2);
         ParameterOutOfSampleEvaluationResult input = available(source);
 
         service.compare(input);
 
-        assertEquals(originalOrder, source);
-        assertEquals(originalOrder, input.evaluations());
+        assertSame(source, input.evaluation());
     }
 
     @Test
     void repeatedCallsWithSameInputProduceEqualResults() {
         ParameterOutOfSampleEvaluationResult input = available(
-                evaluation(1, 5, 20, 6, 12.344, 3, 12.341),
-                evaluation(2, 10, 50, 6, -2.0, 0, 0.0)
+                evaluation(1, 5, 20, 6, 12.344, 3, 12.341)
         );
 
         assertEquals(service.compare(input), service.compare(input));
-    }
-
-    @Test
-    void comparisonsListIsImmutable() {
-        ParameterPerformanceComparisonResult result = service.compare(available(
-                evaluation(1, 5, 20, 6, 10, 3, 5)
-        ));
-
-        assertThrows(UnsupportedOperationException.class,
-                () -> result.comparisons().add(result.comparisons().get(0)));
     }
 
     @Test
@@ -339,32 +285,19 @@ class TopRankedParameterPerformanceComparisonServiceTest {
     }
 
     @Test
-    void resultRejectsInconsistentComparisonCounts() {
-        FrozenParameterPerformanceComparison comparison = directComparison(1, 5, 20, 10, 5);
-
-        assertThrows(IllegalArgumentException.class, () -> new ParameterPerformanceComparisonResult(
-                true, null, 2, List.of(comparison)
-        ));
-    }
-
-    @Test
-    void availableComparisonRanksMustBeginAtOneAndRemainConsecutive() {
+    void availableComparisonMustHaveRankOne() {
         assertThrows(IllegalArgumentException.class, () -> new ParameterPerformanceComparisonResult(
                 true,
                 null,
-                2,
-                List.of(directComparison(1, 5, 20, 10, 5), directComparison(3, 6, 21, 10, 5))
+                directComparison(2, 6, 21, 10, 5)
         ));
 
         ParameterPerformanceComparisonResult valid = new ParameterPerformanceComparisonResult(
                 true,
                 null,
-                2,
-                List.of(directComparison(1, 5, 20, 10, 5), directComparison(2, 6, 21, 10, 5))
+                directComparison(1, 5, 20, 10, 5)
         );
-        assertEquals(List.of(1, 2), valid.comparisons().stream()
-                .map(FrozenParameterPerformanceComparison::rank)
-                .toList());
+        assertEquals(1, valid.comparison().rank());
     }
 
     @Test
@@ -372,8 +305,7 @@ class TopRankedParameterPerformanceComparisonServiceTest {
         assertThrows(IllegalArgumentException.class, () -> new ParameterPerformanceComparisonResult(
                 false,
                 "UNAVAILABLE",
-                1,
-                List.of(directComparison(1, 5, 20, 10, 5))
+                directComparison(1, 5, 20, 10, 5)
         ));
     }
 
@@ -396,29 +328,27 @@ class TopRankedParameterPerformanceComparisonServiceTest {
     }
 
     private FrozenParameterPerformanceComparison compare(FrozenParameterOutOfSampleEvaluation evaluation) {
-        return service.compare(available(evaluation)).comparisons().get(0);
+        return service.compare(available(evaluation)).comparison();
     }
 
     private ParameterOutOfSampleEvaluationResult available(FrozenParameterOutOfSampleEvaluation... evaluations) {
-        return available(List.of(evaluations));
-    }
-
-    private ParameterOutOfSampleEvaluationResult available(List<FrozenParameterOutOfSampleEvaluation> evaluations) {
+        if (evaluations.length != 1) {
+            throw new IllegalArgumentException("Tests require one Rank 1 evaluation.");
+        }
         return new ParameterOutOfSampleEvaluationResult(
                 true,
                 null,
-                evaluations.size(),
                 200,
                 30,
                 START,
                 START.plusDays(29),
-                evaluations
+                evaluations[0]
         );
     }
 
     private ParameterOutOfSampleEvaluationResult unavailable(String reason) {
         return new ParameterOutOfSampleEvaluationResult(
-                false, reason, 0, 0, 0, null, null, List.of()
+                false, reason, 0, 0, null, null, null
         );
     }
 

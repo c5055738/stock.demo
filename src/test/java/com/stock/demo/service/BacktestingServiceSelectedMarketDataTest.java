@@ -33,7 +33,6 @@ class BacktestingServiceSelectedMarketDataTest {
     private TradeGenerator tradeGenerator;
     private OutOfSampleAnalysisService outOfSampleAnalysisService;
     private CostAnalysisService costAnalysisService;
-    private BenchmarkComparisonService benchmarkComparisonService;
     private BacktestingService service;
     private List<StockData> prices;
 
@@ -48,7 +47,6 @@ class BacktestingServiceSelectedMarketDataTest {
         tradeGenerator = mock(TradeGenerator.class);
         outOfSampleAnalysisService = mock(OutOfSampleAnalysisService.class);
         costAnalysisService = mock(CostAnalysisService.class);
-        benchmarkComparisonService = mock(BenchmarkComparisonService.class);
         service = new BacktestingService(
                 csvLoader,
                 movingAverageCalculator,
@@ -58,8 +56,7 @@ class BacktestingServiceSelectedMarketDataTest {
                 backtestChartDataBuilder,
                 tradeGenerator,
                 outOfSampleAnalysisService,
-                costAnalysisService,
-                benchmarkComparisonService
+                costAnalysisService
         );
         prices = prices(100, 101, 102, 103, 104);
     }
@@ -208,8 +205,7 @@ class BacktestingServiceSelectedMarketDataTest {
                 backtestChartDataBuilder,
                 tradeGenerator,
                 outOfSampleAnalysisService,
-                costAnalysisService,
-                benchmarkComparisonService
+                costAnalysisService
         );
     }
 
@@ -327,8 +323,7 @@ class BacktestingServiceSelectedMarketDataTest {
                 new BacktestChartDataBuilder(),
                 generator,
                 oosService,
-                new CostAnalysisService(performanceCalculator),
-                new BenchmarkComparisonService(performanceCalculator)
+                new CostAnalysisService(performanceCalculator)
         );
     }
 

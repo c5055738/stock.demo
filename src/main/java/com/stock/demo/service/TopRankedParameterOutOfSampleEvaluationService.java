@@ -11,7 +11,6 @@ import com.stock.demo.model.Trade;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -64,56 +63,53 @@ public class TopRankedParameterOutOfSampleEvaluationService {
         List<StockData> evaluationData = split.outOfSampleData();
         LocalDate evaluationStartDate = evaluationData.get(0).getDate();
 
-        List<FrozenParameterOutOfSampleEvaluation> evaluations = new ArrayList<>();
-        for (RankedParameterCandidate rankedCandidate : rankingResult.topCandidates()) {
-            ParameterCandidateEvaluation inSampleCandidate = rankedCandidate.candidate();
-            int shortPeriod = inSampleCandidate.shortPeriod();
-            int longPeriod = inSampleCandidate.longPeriod();
+        RankedParameterCandidate rankedCandidate = rankingResult.topRankedCandidate();
+        ParameterCandidateEvaluation inSampleCandidate = rankedCandidate.candidate();
+        int shortPeriod = inSampleCandidate.shortPeriod();
+        int longPeriod = inSampleCandidate.longPeriod();
 
-            List<Double> shortMovingAverage = movingAverageCalculator.calculateMovingAverage(
-                    calculationData,
-                    shortPeriod
-            );
-            List<Double> longMovingAverage = movingAverageCalculator.calculateMovingAverage(
-                    calculationData,
-                    longPeriod
-            );
-            List<Trade> completedTrades = tradeGenerator.generate(
-                    calculationData,
-                    shortMovingAverage,
-                    longMovingAverage,
-                    evaluationStartDate
-            );
-            StrategyPerformanceMetrics metrics = strategyPerformanceCalculator.calculateUnroundedMetrics(
-                    evaluationData,
-                    completedTrades
-            );
-            ParameterCandidateEvaluation outOfSampleCandidate = new ParameterCandidateEvaluation(
-                    shortPeriod,
-                    longPeriod,
-                    metrics.getNumberOfTrades(),
-                    metrics.getWinRate(),
-                    metrics.getAverageReturn(),
-                    metrics.getGrossTotalReturn(),
-                    metrics.getVolatility(),
-                    metrics.getMaxDrawdown()
-            );
-            evaluations.add(new FrozenParameterOutOfSampleEvaluation(
-                    rankedCandidate.rank(),
-                    inSampleCandidate,
-                    outOfSampleCandidate
-            ));
-        }
+        List<Double> shortMovingAverage = movingAverageCalculator.calculateMovingAverage(
+                calculationData,
+                shortPeriod
+        );
+        List<Double> longMovingAverage = movingAverageCalculator.calculateMovingAverage(
+                calculationData,
+                longPeriod
+        );
+        List<Trade> completedTrades = tradeGenerator.generate(
+                calculationData,
+                shortMovingAverage,
+                longMovingAverage,
+                evaluationStartDate
+        );
+        StrategyPerformanceMetrics metrics = strategyPerformanceCalculator.calculateUnroundedMetrics(
+                evaluationData,
+                completedTrades
+        );
+        ParameterCandidateEvaluation outOfSampleCandidate = new ParameterCandidateEvaluation(
+                shortPeriod,
+                longPeriod,
+                metrics.getNumberOfTrades(),
+                metrics.getWinRate(),
+                metrics.getAverageReturn(),
+                metrics.getGrossTotalReturn(),
+                metrics.getVolatility(),
+                metrics.getMaxDrawdown()
+        );
+        FrozenParameterOutOfSampleEvaluation evaluation = new FrozenParameterOutOfSampleEvaluation(
+                rankedCandidate.rank(),
+                inSampleCandidate,
+                outOfSampleCandidate
+        );
 
         return new ParameterOutOfSampleEvaluationResult(
                 true,
                 null,
-                evaluations.size(),
                 WARM_UP_MARKET_DAY_COUNT,
                 evaluationData.size(),
                 evaluationStartDate,
                 evaluationData.get(evaluationData.size() - 1).getDate(),
-                evaluations
+                evaluation
         );
     }
 
@@ -123,10 +119,9 @@ public class TopRankedParameterOutOfSampleEvaluationService {
                 reason,
                 0,
                 0,
-                0,
                 null,
                 null,
-                List.of()
+                null
         );
     }
 }

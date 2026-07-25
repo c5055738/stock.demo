@@ -11,9 +11,7 @@ export default function BacktestControls({
   dateBounds,
   endDate,
   isLoading,
-  isRobustnessLoading,
   longPeriod,
-  onAnalyseParameterRobustness,
   onDateRangeChange,
   onEndDateChange,
   onLongPeriodChange,
@@ -126,15 +124,6 @@ export default function BacktestControls({
         <div className="top-control-actions">
           <button className="run-backtest-button" type="submit" aria-busy={isLoading} disabled={isLoading || !startDate || !endDate}>
             {isLoading ? "Running..." : "Run Backtest"}
-          </button>
-          <button
-            className="analyse-robustness-button"
-            type="button"
-            aria-busy={isRobustnessLoading}
-            disabled={isRobustnessLoading || !startDate || !endDate}
-            onClick={onAnalyseParameterRobustness}
-          >
-            {isRobustnessLoading ? "Analysing..." : "Run Advanced Analysis"}
           </button>
         </div>
 

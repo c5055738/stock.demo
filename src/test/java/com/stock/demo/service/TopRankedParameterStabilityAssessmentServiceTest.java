@@ -520,24 +520,15 @@ class TopRankedParameterStabilityAssessmentServiceTest {
     }
 
     @Test
-    void sourceComparisonListIsNotModified() {
+    void sourceComparisonEvidenceIsNotModified() {
         ParameterCandidateEvaluation center = center();
         FrozenParameterPerformanceComparison first = comparison(center, 6, 16.0, 80.0);
-        FrozenParameterPerformanceComparison second = new FrozenParameterPerformanceComparison(
-                2,
-                candidate(11, 31, 6, 18.0),
-                candidate(11, 31, 6, 12.0),
-                -6.0,
-                12.0 / 18.0 * 100.0,
-                null
-        );
         ParameterPerformanceComparisonResult source =
-                new ParameterPerformanceComparisonResult(true, null, 2, List.of(first, second));
-        List<FrozenParameterPerformanceComparison> before = List.copyOf(source.comparisons());
+                new ParameterPerformanceComparisonResult(true, null, first);
 
         service.assess(source, stableNeighborhood(center));
 
-        assertEquals(before, source.comparisons());
+        assertSame(first, source.comparison());
     }
 
     @Test
@@ -799,13 +790,16 @@ class TopRankedParameterStabilityAssessmentServiceTest {
     private static ParameterPerformanceComparisonResult comparisonResult(
             FrozenParameterPerformanceComparison... comparisons
     ) {
+        if (comparisons.length != 1) {
+            throw new IllegalArgumentException("Tests require one Rank 1 comparison.");
+        }
         return new ParameterPerformanceComparisonResult(
-                true, null, comparisons.length, List.of(comparisons)
+                true, null, comparisons[0]
         );
     }
 
     private static ParameterPerformanceComparisonResult unavailableComparison(String reason) {
-        return new ParameterPerformanceComparisonResult(false, reason, 0, List.of());
+        return new ParameterPerformanceComparisonResult(false, reason, null);
     }
 
     private static ParameterNeighborhoodAnalysisResult unavailableNeighborhood(String reason) {
@@ -938,7 +932,7 @@ class TopRankedParameterStabilityAssessmentServiceTest {
     ) {
         ParameterPerformanceComparisonResult result = mock(ParameterPerformanceComparisonResult.class);
         when(result.available()).thenReturn(true);
-        when(result.comparisons()).thenReturn(List.of(comparison));
+        when(result.comparison()).thenReturn(comparison);
         return result;
     }
 

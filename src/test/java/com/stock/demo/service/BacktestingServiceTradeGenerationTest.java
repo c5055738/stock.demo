@@ -107,8 +107,7 @@ class BacktestingServiceTradeGenerationTest {
                 new BacktestChartDataBuilder(),
                 tradeGenerator,
                 analysisService,
-                new CostAnalysisService(performanceCalculator),
-                new BenchmarkComparisonService(performanceCalculator)
+                new CostAnalysisService(performanceCalculator)
         );
 
         RuntimeException exception = assertThrows(
@@ -148,8 +147,7 @@ class BacktestingServiceTradeGenerationTest {
                 new BacktestChartDataBuilder(),
                 tradeGenerator,
                 analysisService,
-                new CostAnalysisService(performanceCalculator),
-                new BenchmarkComparisonService(performanceCalculator)
+                new CostAnalysisService(performanceCalculator)
         );
 
         BacktestResult result = backtestingService.runBacktest("TEST", 2, 5);

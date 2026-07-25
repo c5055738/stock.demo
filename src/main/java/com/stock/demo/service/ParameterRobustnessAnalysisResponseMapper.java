@@ -2,13 +2,10 @@ package com.stock.demo.service;
 
 import com.stock.demo.model.FrozenParameterPerformanceComparison;
 import com.stock.demo.model.ParameterGridSearchResult;
-import com.stock.demo.model.ParameterNeighborhoodAnalysisResult;
 import com.stock.demo.model.ParameterRobustnessAnalysisPipelineResult;
 import com.stock.demo.model.ParameterRobustnessAnalysisResponse;
 import com.stock.demo.model.ParameterStabilityAssessmentResult;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 @Service
 public class ParameterRobustnessAnalysisResponseMapper {
@@ -23,58 +20,30 @@ public class ParameterRobustnessAnalysisResponseMapper {
         ParameterGridSearchResult gridSearchResult = pipelineResult.gridSearchResult();
         ParameterStabilityAssessmentResult stabilityResult = pipelineResult.stabilityAssessmentResult();
 
-        List<ParameterRobustnessAnalysisResponse.TopCandidateResponse> topCandidates =
-                pipelineResult.performanceComparisonResult().comparisons().stream()
-                        .limit(5)
-                        .map(this::mapCandidate)
-                        .toList();
-
-        ParameterNeighborhoodAnalysisResult neighborhoodResult =
-                pipelineResult.neighborhoodAnalysisResult();
-        ParameterRobustnessAnalysisResponse.NeighborhoodResponse neighborhood =
-                neighborhoodResult.available() ? mapNeighborhood(neighborhoodResult) : null;
+        FrozenParameterPerformanceComparison comparison =
+                pipelineResult.performanceComparisonResult().comparison();
+        ParameterRobustnessAnalysisResponse.HistoricalReference historicalReference =
+                comparison == null ? null : mapHistoricalReference(comparison);
 
         return new ParameterRobustnessAnalysisResponse(
                 pipelineResult.available(),
                 pipelineResult.unavailableReason(),
+                gridSearchResult.testedCombinations(),
                 stabilityResult.grade(),
                 stabilityResult.assessmentReason(),
-                gridSearchResult.testedCombinations(),
-                gridSearchResult.inSampleStartDate(),
-                gridSearchResult.inSampleEndDate(),
-                gridSearchResult.outOfSampleStartDate(),
-                gridSearchResult.outOfSampleEndDate(),
-                topCandidates,
-                neighborhood
+                historicalReference
         );
     }
 
-    private ParameterRobustnessAnalysisResponse.TopCandidateResponse mapCandidate(
+    private ParameterRobustnessAnalysisResponse.HistoricalReference mapHistoricalReference(
             FrozenParameterPerformanceComparison comparison
     ) {
-        return new ParameterRobustnessAnalysisResponse.TopCandidateResponse(
-                comparison.rank(),
+        return new ParameterRobustnessAnalysisResponse.HistoricalReference(
                 comparison.inSampleCandidate().shortPeriod(),
                 comparison.inSampleCandidate().longPeriod(),
-                comparison.inSampleCandidate().numberOfTrades(),
                 comparison.inSampleCandidate().grossTotalReturn(),
-                comparison.outOfSampleCandidate().numberOfTrades(),
                 comparison.outOfSampleCandidate().grossTotalReturn(),
-                comparison.grossTotalReturnChangePercentagePoints(),
-                comparison.performanceRetentionPercentage(),
-                comparison.retentionUnavailableReason()
-        );
-    }
-
-    private ParameterRobustnessAnalysisResponse.NeighborhoodResponse mapNeighborhood(
-            ParameterNeighborhoodAnalysisResult neighborhoodResult
-    ) {
-        return new ParameterRobustnessAnalysisResponse.NeighborhoodResponse(
-                neighborhoodResult.eligibleNeighborCount(),
-                neighborhoodResult.similarNeighborPercentage(),
-                neighborhoodResult.isolatedHotspot(),
-                neighborhoodResult.medianEligibleNeighborGrossTotalReturn(),
-                neighborhoodResult.centerMinusMedianNeighborReturnPercentagePoints()
+                comparison.grossTotalReturnChangePercentagePoints()
         );
     }
 }

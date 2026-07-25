@@ -77,8 +77,17 @@ class ParameterRobustnessControllerTest {
                 .andExpect(jsonPath("$.stabilityGrade").value("MORE_STABLE"))
                 .andExpect(jsonPath("$.assessmentReason").value("reason"))
                 .andExpect(jsonPath("$.testedCombinations").value(7_830))
-                .andExpect(jsonPath("$.topCandidates").isArray())
-                .andExpect(jsonPath("$.neighborhood").exists())
+                .andExpect(jsonPath("$.historicalReference.shortPeriod").value(20))
+                .andExpect(jsonPath("$.historicalReference.longPeriod").value(50))
+                .andExpect(jsonPath("$.historicalReference.inSampleGrossTotalReturn").value(12.345))
+                .andExpect(jsonPath("$.historicalReference.outOfSampleGrossTotalReturn").value(8.765))
+                .andExpect(jsonPath("$.historicalReference.grossTotalReturnChangePercentagePoints").value(-3.58))
+                .andExpect(jsonPath("$.topCandidates").doesNotExist())
+                .andExpect(jsonPath("$.neighborhood").doesNotExist())
+                .andExpect(jsonPath("$.inSampleStartDate").doesNotExist())
+                .andExpect(jsonPath("$.inSampleEndDate").doesNotExist())
+                .andExpect(jsonPath("$.outOfSampleStartDate").doesNotExist())
+                .andExpect(jsonPath("$.outOfSampleEndDate").doesNotExist())
                 .andExpect(jsonPath("$.gridSearchResult").doesNotExist())
                 .andExpect(jsonPath("$.candidates").doesNotExist());
     }
@@ -288,26 +297,18 @@ class ParameterRobustnessControllerTest {
         return new ParameterRobustnessAnalysisResponse(
                 true,
                 null,
+                7_830,
                 grade,
                 "reason",
-                7_830,
-                START_DATE,
-                LocalDate.of(2024, 12, 31),
-                LocalDate.of(2025, 1, 2),
-                END_DATE,
-                List.of(new ParameterRobustnessAnalysisResponse.TopCandidateResponse(
-                        1, 20, 50, 10, 12.345, 6, 8.765, -3.58, 71.0, null
-                )),
-                new ParameterRobustnessAnalysisResponse.NeighborhoodResponse(
-                        12, 50.0, false, 10.0, 2.345
+                new ParameterRobustnessAnalysisResponse.HistoricalReference(
+                        20, 50, 12.345, 8.765, -3.58
                 )
         );
     }
 
     private ParameterRobustnessAnalysisResponse unavailableResponse(String reason) {
         return new ParameterRobustnessAnalysisResponse(
-                false, reason, null, null, 0,
-                null, null, null, null, List.of(), null
+                false, reason, 0, null, null, null
         );
     }
 }

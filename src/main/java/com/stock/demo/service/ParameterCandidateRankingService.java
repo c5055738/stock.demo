@@ -14,7 +14,6 @@ import java.util.List;
 public class ParameterCandidateRankingService {
 
     public static final int MINIMUM_COMPLETED_TRADES = 6;
-    public static final int MAXIMUM_TOP_CANDIDATES = 5;
     public static final String NO_ELIGIBLE_PARAMETER_COMBINATIONS = "NO_ELIGIBLE_PARAMETER_COMBINATIONS";
 
     private static final Comparator<ParameterCandidateEvaluation> RANKING_COMPARATOR =
@@ -61,11 +60,8 @@ public class ParameterCandidateRankingService {
         }
 
         eligibleCandidates.sort(RANKING_COMPARATOR);
-        int topCandidateCount = Math.min(MAXIMUM_TOP_CANDIDATES, eligibleCandidates.size());
-        List<RankedParameterCandidate> topCandidates = new ArrayList<>(topCandidateCount);
-        for (int index = 0; index < topCandidateCount; index++) {
-            topCandidates.add(new RankedParameterCandidate(index + 1, eligibleCandidates.get(index)));
-        }
+        RankedParameterCandidate topRankedCandidate =
+                new RankedParameterCandidate(1, eligibleCandidates.get(0));
 
         return new ParameterCandidateRankingResult(
                 true,
@@ -74,7 +70,7 @@ public class ParameterCandidateRankingService {
                 MINIMUM_COMPLETED_TRADES,
                 eligibleCombinations,
                 excludedCombinations,
-                topCandidates
+                topRankedCandidate
         );
     }
 
@@ -88,7 +84,7 @@ public class ParameterCandidateRankingService {
                 MINIMUM_COMPLETED_TRADES,
                 0,
                 excludedCombinations,
-                List.of()
+                null
         );
     }
 }

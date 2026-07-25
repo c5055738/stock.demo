@@ -2,7 +2,6 @@ package com.stock.demo.service;
 
 import com.stock.demo.model.BacktestResult;
 import com.stock.demo.model.BacktestChartData;
-import com.stock.demo.model.BenchmarkComparison;
 import com.stock.demo.model.CostAnalysis;
 import com.stock.demo.model.OutOfSampleAnalysis;
 import com.stock.demo.model.StockData;
@@ -26,7 +25,6 @@ public class BacktestingService {
     private final TradeGenerator tradeGenerator;
     private final OutOfSampleAnalysisService outOfSampleAnalysisService;
     private final CostAnalysisService costAnalysisService;
-    private final BenchmarkComparisonService benchmarkComparisonService;
 
     public BacktestingService(CsvLoader csvLoader,
                               MovingAverageCalculator movingAverageCalculator,
@@ -36,8 +34,7 @@ public class BacktestingService {
                               BacktestChartDataBuilder backtestChartDataBuilder,
                               TradeGenerator tradeGenerator,
                               OutOfSampleAnalysisService outOfSampleAnalysisService,
-                              CostAnalysisService costAnalysisService,
-                              BenchmarkComparisonService benchmarkComparisonService) {
+                              CostAnalysisService costAnalysisService) {
         this.csvLoader = csvLoader;
         this.movingAverageCalculator = movingAverageCalculator;
         this.riskAnalysisService = riskAnalysisService;
@@ -47,7 +44,6 @@ public class BacktestingService {
         this.tradeGenerator = tradeGenerator;
         this.outOfSampleAnalysisService = outOfSampleAnalysisService;
         this.costAnalysisService = costAnalysisService;
-        this.benchmarkComparisonService = benchmarkComparisonService;
     }
 
     public BacktestResult runBacktest(String symbol, int shortPeriod, int longPeriod) {
@@ -105,12 +101,6 @@ public class BacktestingService {
                 longPeriod
         );
         CostAnalysis costAnalysis = costAnalysisService.calculate(trades, metrics, costSettings);
-        BenchmarkComparison benchmarkComparison = benchmarkComparisonService.calculate(
-                stockDataList,
-                metrics,
-                costAnalysis,
-                costSettings
-        );
 
         return new BacktestResult(
                 cleanedSymbol,
@@ -123,7 +113,6 @@ public class BacktestingService {
                 trades,
                 outOfSampleAnalysis,
                 costAnalysis,
-                benchmarkComparison,
                 explanation,
                 warning
         );

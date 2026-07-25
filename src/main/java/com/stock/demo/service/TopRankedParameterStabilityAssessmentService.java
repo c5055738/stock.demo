@@ -37,7 +37,7 @@ public class TopRankedParameterStabilityAssessmentService {
             return unavailable(neighborhoodAnalysis.unavailableReason());
         }
 
-        FrozenParameterPerformanceComparison rankOneComparison = comparisonResult.comparisons().get(0);
+        FrozenParameterPerformanceComparison rankOneComparison = comparisonResult.comparison();
         ParameterCandidateEvaluation inSampleCandidate = rankOneComparison.inSampleCandidate();
         if (!inSampleCandidate.equals(neighborhoodAnalysis.centerInSampleCandidate())) {
             return unavailable(CENTER_EVIDENCE_MISMATCH);

@@ -541,17 +541,17 @@ class ParameterRobustnessAnalysisPipelineServiceTest {
     }
 
     @Test
-    void sourceResultListsAreNotModified() {
+    void fullGridAndRankOneEvidenceAreNotModified() {
         PipelineRun run = availableRun(ParameterStabilityGrade.MORE_STABLE);
         List<ParameterCandidateEvaluation> candidates = new ArrayList<>();
-        List<RankedParameterCandidate> topCandidates = new ArrayList<>();
+        RankedParameterCandidate topRankedCandidate = mock(RankedParameterCandidate.class);
         when(run.results.gridSearchResult.candidates()).thenReturn(candidates);
-        when(run.results.rankingResult.topCandidates()).thenReturn(topCandidates);
+        when(run.results.rankingResult.topRankedCandidate()).thenReturn(topRankedCandidate);
 
         run.service.analyze(run.input);
 
         assertTrue(candidates.isEmpty());
-        assertTrue(topCandidates.isEmpty());
+        assertSame(topRankedCandidate, run.results.rankingResult.topRankedCandidate());
     }
 
     @Test

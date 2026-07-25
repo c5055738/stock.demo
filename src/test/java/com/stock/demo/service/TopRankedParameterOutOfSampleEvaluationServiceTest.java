@@ -38,7 +38,7 @@ class TopRankedParameterOutOfSampleEvaluationServiceTest {
 
         assertFalse(result.available());
         assertEquals("NO_ELIGIBLE_PARAMETER_COMBINATIONS", result.unavailableReason());
-        assertTrue(result.evaluations().isEmpty());
+        assertEquals(null, result.evaluation());
     }
 
     @Test
@@ -200,67 +200,23 @@ class TopRankedParameterOutOfSampleEvaluationServiceTest {
 
         dependencies.service.evaluate(
                 prices(300),
-                ranking(candidate(7, 31), candidate(11, 47))
+                ranking(candidate(7, 31))
         );
 
-        assertEquals(List.of(7, 31, 11, 47), dependencies.movingAverageCalculator.periodCalls);
+        assertEquals(List.of(7, 31), dependencies.movingAverageCalculator.periodCalls);
     }
 
     @Test
-    void evaluatesAllFiveTopCandidatesExactlyOnce() {
+    void evaluatesOnlyTheTopRankedCandidateExactlyOnce() {
         RecordingDependencies dependencies = recordingService();
-        ParameterCandidateRankingResult ranking = ranking(
-                candidate(5, 20),
-                candidate(6, 21),
-                candidate(7, 22),
-                candidate(8, 23),
-                candidate(9, 24)
-        );
+        ParameterCandidateRankingResult ranking = ranking(candidate(5, 20));
 
         ParameterOutOfSampleEvaluationResult result = dependencies.service.evaluate(prices(300), ranking);
 
-        assertEquals(5, result.evaluatedCandidates());
-        assertEquals(10, dependencies.movingAverageCalculator.periodCalls.size());
-        assertEquals(5, dependencies.tradeGenerator.calls.size());
-        assertEquals(5, dependencies.performanceCalculator.dataCalls.size());
-    }
-
-    @Test
-    void candidatesAreEvaluatedInExistingRankOrder() {
-        ParameterCandidateEvaluation first = candidate(12, 50);
-        ParameterCandidateEvaluation second = candidate(5, 20);
-        ParameterCandidateEvaluation third = candidate(10, 40);
-        RecordingDependencies dependencies = recordingService();
-
-        ParameterOutOfSampleEvaluationResult result = dependencies.service.evaluate(
-                prices(300),
-                ranking(first, second, third)
-        );
-
-        assertEquals(List.of(first, second, third), result.evaluations().stream()
-                .map(FrozenParameterOutOfSampleEvaluation::inSampleCandidate)
-                .toList());
-    }
-
-    @Test
-    void outOfSamplePerformanceDoesNotChangeOriginalRankOrder() {
-        List<StrategyPerformanceMetrics> responses = List.of(
-                metrics(1, -100.0),
-                metrics(10, 100.0)
-        );
-        RecordingDependencies dependencies = recordingService(new ParameterAnalysisDataSplitter(), responses);
-
-        ParameterOutOfSampleEvaluationResult result = dependencies.service.evaluate(
-                prices(300),
-                ranking(candidate(5, 20), candidate(6, 21))
-        );
-
-        assertEquals(List.of(1, 2), result.evaluations().stream()
-                .map(FrozenParameterOutOfSampleEvaluation::rank)
-                .toList());
-        assertEquals(List.of(-100.0, 100.0), result.evaluations().stream()
-                .map(evaluation -> evaluation.outOfSampleCandidate().grossTotalReturn())
-                .toList());
+        assertEquals(1, result.evaluation().rank());
+        assertEquals(2, dependencies.movingAverageCalculator.periodCalls.size());
+        assertEquals(1, dependencies.tradeGenerator.calls.size());
+        assertEquals(1, dependencies.performanceCalculator.dataCalls.size());
     }
 
     @Test
@@ -275,8 +231,7 @@ class TopRankedParameterOutOfSampleEvaluationServiceTest {
                 ranking(candidate(5, 20))
         );
 
-        assertEquals(1, result.evaluatedCandidates());
-        assertEquals(0, result.evaluations().get(0).outOfSampleCandidate().numberOfTrades());
+        assertEquals(0, result.evaluation().outOfSampleCandidate().numberOfTrades());
     }
 
     @Test
@@ -291,7 +246,7 @@ class TopRankedParameterOutOfSampleEvaluationServiceTest {
                 ranking(candidate(5, 20))
         );
 
-        assertEquals(3, result.evaluations().get(0).outOfSampleCandidate().numberOfTrades());
+        assertEquals(3, result.evaluation().outOfSampleCandidate().numberOfTrades());
     }
 
     @Test
@@ -306,7 +261,7 @@ class TopRankedParameterOutOfSampleEvaluationServiceTest {
                 ranking(candidate(5, 20))
         );
 
-        assertEquals(-12.5, result.evaluations().get(0).outOfSampleCandidate().grossTotalReturn());
+        assertEquals(-12.5, result.evaluation().outOfSampleCandidate().grossTotalReturn());
     }
 
     @Test
@@ -321,7 +276,7 @@ class TopRankedParameterOutOfSampleEvaluationServiceTest {
                 ranking(candidate(5, 20))
         );
 
-        assertEquals(12.344, result.evaluations().get(0).outOfSampleCandidate().grossTotalReturn());
+        assertEquals(12.344, result.evaluation().outOfSampleCandidate().grossTotalReturn());
     }
 
     @Test
@@ -333,7 +288,7 @@ class TopRankedParameterOutOfSampleEvaluationServiceTest {
                 ranking(original)
         );
 
-        assertSame(original, result.evaluations().get(0).inSampleCandidate());
+        assertSame(original, result.evaluation().inSampleCandidate());
     }
 
     @Test
@@ -342,7 +297,7 @@ class TopRankedParameterOutOfSampleEvaluationServiceTest {
                 prices(300),
                 ranking(candidate(13, 89))
         );
-        FrozenParameterOutOfSampleEvaluation evaluation = result.evaluations().get(0);
+        FrozenParameterOutOfSampleEvaluation evaluation = result.evaluation();
 
         assertEquals(evaluation.inSampleCandidate().shortPeriod(),
                 evaluation.outOfSampleCandidate().shortPeriod());
@@ -351,39 +306,28 @@ class TopRankedParameterOutOfSampleEvaluationServiceTest {
     }
 
     @Test
-    void sourceRankingListAndSelectedMarketDataAreNotModified() {
+    void sourceRankingEvidenceAndSelectedMarketDataAreNotModified() {
         List<StockData> selectedMarketData = new ArrayList<>(prices(300));
         List<StockData> originalMarketOrder = List.copyOf(selectedMarketData);
-        ParameterCandidateRankingResult ranking = ranking(candidate(12, 50), candidate(5, 20));
-        List<RankedParameterCandidate> originalRankingOrder = List.copyOf(ranking.topCandidates());
+        ParameterCandidateRankingResult ranking = ranking(candidate(12, 50));
+        RankedParameterCandidate originalRanking = ranking.topRankedCandidate();
 
         recordingService().service.evaluate(selectedMarketData, ranking);
 
         assertEquals(originalMarketOrder, selectedMarketData);
-        assertEquals(originalRankingOrder, ranking.topCandidates());
+        assertSame(originalRanking, ranking.topRankedCandidate());
     }
 
     @Test
     void repeatedCallsWithSameDeterministicInputsProduceEqualResults() {
         RecordingDependencies dependencies = recordingService();
-        ParameterCandidateRankingResult ranking = ranking(candidate(5, 20), candidate(10, 50));
+        ParameterCandidateRankingResult ranking = ranking(candidate(5, 20));
         List<StockData> input = prices(300);
 
         ParameterOutOfSampleEvaluationResult first = dependencies.service.evaluate(input, ranking);
         ParameterOutOfSampleEvaluationResult second = dependencies.service.evaluate(input, ranking);
 
         assertEquals(first, second);
-    }
-
-    @Test
-    void evaluationsListIsImmutable() {
-        ParameterOutOfSampleEvaluationResult result = recordingService().service.evaluate(
-                prices(300),
-                ranking(candidate(5, 20))
-        );
-
-        assertThrows(UnsupportedOperationException.class,
-                () -> result.evaluations().add(result.evaluations().get(0)));
     }
 
     @Test
@@ -408,63 +352,42 @@ class TopRankedParameterOutOfSampleEvaluationServiceTest {
     }
 
     @Test
-    void resultRejectsInconsistentEvaluatedCandidateCount() {
-        FrozenParameterOutOfSampleEvaluation evaluation = evaluation(1, 5, 20);
-
-        assertThrows(IllegalArgumentException.class, () -> new ParameterOutOfSampleEvaluationResult(
-                true,
-                null,
-                2,
-                200,
-                10,
-                START,
-                START.plusDays(9),
-                List.of(evaluation)
-        ));
-    }
-
-    @Test
     void availableResultRequiresExactlyTwoHundredWarmUpRecords() {
         FrozenParameterOutOfSampleEvaluation evaluation = evaluation(1, 5, 20);
 
         assertThrows(IllegalArgumentException.class, () -> new ParameterOutOfSampleEvaluationResult(
                 true,
                 null,
-                1,
                 199,
                 10,
                 START,
                 START.plusDays(9),
-                List.of(evaluation)
+                evaluation
         ));
     }
 
     @Test
-    void availableEvaluationRanksBeginAtOneAndRemainConsecutive() {
+    void availableEvaluationMustHaveRankOne() {
         assertThrows(IllegalArgumentException.class, () -> new ParameterOutOfSampleEvaluationResult(
                 true,
                 null,
-                2,
                 200,
                 10,
                 START,
                 START.plusDays(9),
-                List.of(evaluation(1, 5, 20), evaluation(3, 6, 21))
+                evaluation(2, 6, 21)
         ));
 
         ParameterOutOfSampleEvaluationResult valid = new ParameterOutOfSampleEvaluationResult(
                 true,
                 null,
-                2,
                 200,
                 10,
                 START,
                 START.plusDays(9),
-                List.of(evaluation(1, 5, 20), evaluation(2, 6, 21))
+                evaluation(1, 5, 20)
         );
-        assertEquals(List.of(1, 2), valid.evaluations().stream()
-                .map(FrozenParameterOutOfSampleEvaluation::rank)
-                .toList());
+        assertEquals(1, valid.evaluation().rank());
     }
 
     @Test
@@ -481,10 +404,10 @@ class TopRankedParameterOutOfSampleEvaluationServiceTest {
                 oscillatingPrices(320),
                 ranking(frozenCandidate)
         );
-        ParameterCandidateEvaluation outOfSample = result.evaluations().get(0).outOfSampleCandidate();
+        ParameterCandidateEvaluation outOfSample = result.evaluation().outOfSampleCandidate();
 
         assertTrue(result.available());
-        assertSame(frozenCandidate, result.evaluations().get(0).inSampleCandidate());
+        assertSame(frozenCandidate, result.evaluation().inSampleCandidate());
         assertEquals(5, outOfSample.shortPeriod());
         assertEquals(20, outOfSample.longPeriod());
         assertTrue(Double.isFinite(outOfSample.winRate()));
@@ -518,9 +441,8 @@ class TopRankedParameterOutOfSampleEvaluationServiceTest {
     }
 
     private ParameterCandidateRankingResult ranking(ParameterCandidateEvaluation... candidates) {
-        List<RankedParameterCandidate> rankedCandidates = new ArrayList<>();
-        for (int index = 0; index < candidates.length; index++) {
-            rankedCandidates.add(new RankedParameterCandidate(index + 1, candidates[index]));
+        if (candidates.length != 1) {
+            throw new IllegalArgumentException("Tests require one Rank 1 candidate.");
         }
         return new ParameterCandidateRankingResult(
                 true,
@@ -529,12 +451,12 @@ class TopRankedParameterOutOfSampleEvaluationServiceTest {
                 6,
                 candidates.length,
                 0,
-                rankedCandidates
+                new RankedParameterCandidate(1, candidates[0])
         );
     }
 
     private ParameterCandidateRankingResult unavailableRanking(String reason) {
-        return new ParameterCandidateRankingResult(false, reason, 0, 6, 0, 0, List.of());
+        return new ParameterCandidateRankingResult(false, reason, 0, 6, 0, 0, null);
     }
 
     private ParameterCandidateEvaluation candidate(int shortPeriod, int longPeriod) {

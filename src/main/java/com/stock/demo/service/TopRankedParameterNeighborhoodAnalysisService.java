@@ -38,7 +38,7 @@ public class TopRankedParameterNeighborhoodAnalysisService {
             return unavailable(gridSearchResult.unavailableReason());
         }
 
-        FrozenParameterPerformanceComparison rankOneComparison = comparisonResult.comparisons().get(0);
+        FrozenParameterPerformanceComparison rankOneComparison = comparisonResult.comparison();
         ParameterCandidateEvaluation centerCandidate = rankOneComparison.inSampleCandidate();
         double centerGrossTotalReturn = centerCandidate.grossTotalReturn();
         if (!Double.isFinite(centerGrossTotalReturn)) {

@@ -1,7 +1,5 @@
 package com.stock.demo.model;
 
-import java.util.List;
-
 public record ParameterCandidateRankingResult(
         boolean available,
         String unavailableReason,
@@ -9,12 +7,10 @@ public record ParameterCandidateRankingResult(
         int minimumCompletedTrades,
         int eligibleCombinations,
         int excludedCombinations,
-        List<RankedParameterCandidate> topCandidates
+        RankedParameterCandidate topRankedCandidate
 ) {
 
     public ParameterCandidateRankingResult {
-        topCandidates = topCandidates == null ? List.of() : List.copyOf(topCandidates);
-
         if (testedCombinations < 0 || eligibleCombinations < 0 || excludedCombinations < 0) {
             throw new IllegalArgumentException("Ranking counts must not be negative.");
         }
@@ -29,26 +25,20 @@ public record ParameterCandidateRankingResult(
             if (unavailableReason != null) {
                 throw new IllegalArgumentException("Available ranking results must not have an unavailable reason.");
             }
-            if (eligibleCombinations == 0 || topCandidates.isEmpty()) {
-                throw new IllegalArgumentException("Available ranking results must contain eligible top candidates.");
+            if (eligibleCombinations == 0 || topRankedCandidate == null) {
+                throw new IllegalArgumentException("Available ranking results must contain a top-ranked candidate.");
             }
-            if (topCandidates.size() > 5 || topCandidates.size() > eligibleCombinations) {
-                throw new IllegalArgumentException("Top candidates must contain at most five eligible combinations.");
+            if (topRankedCandidate.rank() != 1) {
+                throw new IllegalArgumentException("The top-ranked candidate must have rank 1.");
             }
-            for (int index = 0; index < topCandidates.size(); index++) {
-                RankedParameterCandidate rankedCandidate = topCandidates.get(index);
-                if (rankedCandidate == null || rankedCandidate.rank() != index + 1) {
-                    throw new IllegalArgumentException("Top-candidate ranks must begin at 1 and be consecutive.");
-                }
-                if (rankedCandidate.candidate().numberOfTrades() < minimumCompletedTrades) {
-                    throw new IllegalArgumentException("Every top candidate must satisfy the completed-trade threshold.");
-                }
+            if (topRankedCandidate.candidate().numberOfTrades() < minimumCompletedTrades) {
+                throw new IllegalArgumentException("The top-ranked candidate must satisfy the completed-trade threshold.");
             }
         } else {
             if (unavailableReason == null || unavailableReason.isBlank()) {
                 throw new IllegalArgumentException("Unavailable ranking results must include a reason.");
             }
-            if (eligibleCombinations != 0 || !topCandidates.isEmpty()) {
+            if (eligibleCombinations != 0 || topRankedCandidate != null) {
                 throw new IllegalArgumentException("Unavailable ranking results must not contain eligible candidates.");
             }
         }

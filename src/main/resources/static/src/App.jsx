@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import BacktestControls from "./components/BacktestControls.jsx";
 import DashboardShell from "./components/DashboardShell.jsx";
 import ExplanationMarketRiskSection from "./components/ExplanationMarketRiskSection.jsx";
-import HistoricalParameterAnalysisPanel from "./components/HistoricalParameterAnalysisPanel.jsx";
 import MetricsSection from "./components/MetricsSection.jsx";
 import ResultsWorkspace from "./components/ResultsWorkspace.jsx";
 import StrategyAnalysisSection from "./components/StrategyAnalysisSection.jsx";
@@ -30,7 +29,6 @@ function App() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [activeDateRange, setActiveDateRange] = useState(DEFAULT_DASHBOARD_STATE.dateRange);
-  const advancedAnalysisPanelRef = useRef(null);
 
   const { prices, error: stockPricesError, isLoading: arePricesLoading } = useStockPrices(symbol);
   const dateBounds = useMemo(
@@ -131,15 +129,6 @@ function App() {
 
   function handleAnalyseParameterRobustness() {
     analyseParameterRobustness({ symbol, startDate, endDate });
-
-    requestAnimationFrame(() => {
-      const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-      advancedAnalysisPanelRef.current?.scrollIntoView({
-        behavior: prefersReducedMotion ? "auto" : "smooth",
-        block: "start",
-      });
-    });
   }
 
   const selectedStock = STOCKS.find((stock) => stock.value === symbol) ?? STOCKS[0];
@@ -206,9 +195,7 @@ function App() {
           dateBounds={dateBounds}
           endDate={endDate}
           isLoading={isLoading}
-          isRobustnessLoading={isRobustnessLoading}
           longPeriod={longPeriod}
-          onAnalyseParameterRobustness={handleAnalyseParameterRobustness}
           onDateRangeChange={handleQuickDateRange}
           onEndDateChange={(value) => {
             setEndDate(value);
@@ -241,13 +228,12 @@ function App() {
         symbol={symbol}
       >
         <MetricsSection chartSpecs={metricChartSpecs} metrics={metrics} />
-        <StrategyAnalysisSection result={result} />
-
-        <HistoricalParameterAnalysisPanel
-          error={robustnessError}
-          isLoading={isRobustnessLoading}
-          panelRef={advancedAnalysisPanelRef}
-          result={robustnessResult}
+        <StrategyAnalysisSection
+          onRunRobustnessCheck={handleAnalyseParameterRobustness}
+          result={result}
+          robustnessError={robustnessError}
+          robustnessIsLoading={isRobustnessLoading}
+          robustnessResult={robustnessResult}
         />
 
         <ExplanationMarketRiskSection

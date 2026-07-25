@@ -37,7 +37,7 @@ class ParameterCandidateRankingServiceTest {
         assertEquals(0, result.testedCombinations());
         assertEquals(0, result.eligibleCombinations());
         assertEquals(0, result.excludedCombinations());
-        assertTrue(result.topCandidates().isEmpty());
+        assertEquals(null, result.topRankedCandidate());
     }
 
     @Test
@@ -49,7 +49,7 @@ class ParameterCandidateRankingServiceTest {
 
         assertEquals(1, result.eligibleCombinations());
         assertEquals(1, result.excludedCombinations());
-        assertEquals(eligible, result.topCandidates().get(0).candidate());
+        assertEquals(eligible, result.topRankedCandidate().candidate());
     }
 
     @Test
@@ -60,7 +60,7 @@ class ParameterCandidateRankingServiceTest {
 
         assertTrue(result.available());
         assertEquals(6, result.minimumCompletedTrades());
-        assertEquals(candidate, result.topCandidates().get(0).candidate());
+        assertEquals(candidate, result.topRankedCandidate().candidate());
     }
 
     @Test
@@ -75,7 +75,7 @@ class ParameterCandidateRankingServiceTest {
                 result.unavailableReason());
         assertEquals(0, result.eligibleCombinations());
         assertEquals(2, result.excludedCombinations());
-        assertTrue(result.topCandidates().isEmpty());
+        assertEquals(null, result.topRankedCandidate());
     }
 
     @Test
@@ -92,7 +92,7 @@ class ParameterCandidateRankingServiceTest {
     }
 
     @Test
-    void returnsOnlyTopFiveEligibleCandidates() {
+    void returnsOnlyTheTopRankedEligibleCandidate() {
         List<ParameterCandidateEvaluation> candidates = new ArrayList<>();
         for (int shortPeriod = 5; shortPeriod <= 11; shortPeriod++) {
             candidates.add(candidate(shortPeriod, 20, 6, shortPeriod, -5.0, 5.0));
@@ -100,22 +100,18 @@ class ParameterCandidateRankingServiceTest {
 
         ParameterCandidateRankingResult result = service.rank(availableGrid(candidates));
 
-        assertEquals(5, result.topCandidates().size());
-        assertEquals(11, result.topCandidates().get(0).candidate().shortPeriod());
-        assertEquals(7, result.topCandidates().get(4).candidate().shortPeriod());
+        assertEquals(11, result.topRankedCandidate().candidate().shortPeriod());
     }
 
     @Test
-    void assignsConsecutiveRanksBeginningAtOne() {
+    void assignsRankOneToTheTopCandidate() {
         ParameterCandidateRankingResult result = service.rank(availableGrid(List.of(
                 candidate(5, 20, 6, 3.0, -5.0, 5.0),
                 candidate(6, 20, 6, 2.0, -5.0, 5.0),
                 candidate(7, 20, 6, 1.0, -5.0, 5.0)
         )));
 
-        assertEquals(List.of(1, 2, 3), result.topCandidates().stream()
-                .map(RankedParameterCandidate::rank)
-                .toList());
+        assertEquals(1, result.topRankedCandidate().rank());
     }
 
     @Test
@@ -123,7 +119,7 @@ class ParameterCandidateRankingServiceTest {
         ParameterCandidateEvaluation lower = candidate(5, 20, 6, 1.0, -5.0, 5.0);
         ParameterCandidateEvaluation higher = candidate(6, 20, 6, 2.0, -20.0, 20.0);
 
-        assertEquals(higher, rank(lower, higher).get(0).candidate());
+        assertEquals(higher, rank(lower, higher).candidate());
     }
 
     @Test
@@ -131,7 +127,7 @@ class ParameterCandidateRankingServiceTest {
         ParameterCandidateEvaluation severe = candidate(5, 20, 6, 2.0, -20.0, 5.0);
         ParameterCandidateEvaluation mild = candidate(6, 20, 6, 2.0, -10.0, 20.0);
 
-        assertEquals(mild, rank(severe, mild).get(0).candidate());
+        assertEquals(mild, rank(severe, mild).candidate());
     }
 
     @Test
@@ -139,7 +135,7 @@ class ParameterCandidateRankingServiceTest {
         ParameterCandidateEvaluation volatileCandidate = candidate(5, 20, 6, 2.0, -10.0, 20.0);
         ParameterCandidateEvaluation stableCandidate = candidate(6, 20, 6, 2.0, -10.0, 8.0);
 
-        assertEquals(stableCandidate, rank(volatileCandidate, stableCandidate).get(0).candidate());
+        assertEquals(stableCandidate, rank(volatileCandidate, stableCandidate).candidate());
     }
 
     @Test
@@ -147,7 +143,7 @@ class ParameterCandidateRankingServiceTest {
         ParameterCandidateEvaluation fewerTrades = candidate(5, 20, 6, 2.0, -10.0, 8.0);
         ParameterCandidateEvaluation moreTrades = candidate(6, 20, 8, 2.0, -10.0, 8.0);
 
-        assertEquals(moreTrades, rank(fewerTrades, moreTrades).get(0).candidate());
+        assertEquals(moreTrades, rank(fewerTrades, moreTrades).candidate());
     }
 
     @Test
@@ -155,7 +151,7 @@ class ParameterCandidateRankingServiceTest {
         ParameterCandidateEvaluation higherShort = candidate(6, 30, 6, 2.0, -10.0, 8.0);
         ParameterCandidateEvaluation lowerShort = candidate(5, 30, 6, 2.0, -10.0, 8.0);
 
-        assertEquals(lowerShort, rank(higherShort, lowerShort).get(0).candidate());
+        assertEquals(lowerShort, rank(higherShort, lowerShort).candidate());
     }
 
     @Test
@@ -163,7 +159,7 @@ class ParameterCandidateRankingServiceTest {
         ParameterCandidateEvaluation higherLong = candidate(5, 21, 6, 2.0, -10.0, 8.0);
         ParameterCandidateEvaluation lowerLong = candidate(5, 20, 6, 2.0, -10.0, 8.0);
 
-        assertEquals(lowerLong, rank(higherLong, lowerLong).get(0).candidate());
+        assertEquals(lowerLong, rank(higherLong, lowerLong).candidate());
     }
 
     @Test
@@ -171,7 +167,7 @@ class ParameterCandidateRankingServiceTest {
         ParameterCandidateEvaluation lower = candidate(5, 20, 6, 12.341, -10.0, 8.0);
         ParameterCandidateEvaluation higher = candidate(6, 20, 6, 12.344, -20.0, 20.0);
 
-        assertEquals(higher, rank(lower, higher).get(0).candidate());
+        assertEquals(higher, rank(lower, higher).candidate());
     }
 
     @Test
@@ -182,7 +178,7 @@ class ParameterCandidateRankingServiceTest {
                 candidate(6, 30, 6, 2.0, -10.0, 8.0, 100.0, -50.0);
 
         assertEquals(lowerShortWithLowWinRate,
-                rank(higherShortWithHighWinRate, lowerShortWithLowWinRate).get(0).candidate());
+                rank(higherShortWithHighWinRate, lowerShortWithLowWinRate).candidate());
     }
 
     @Test
@@ -193,7 +189,7 @@ class ParameterCandidateRankingServiceTest {
                 candidate(6, 30, 6, 2.0, -10.0, 8.0, 50.0, 100.0);
 
         assertEquals(lowerShortWithLowAverage,
-                rank(higherShortWithHighAverage, lowerShortWithLowAverage).get(0).candidate());
+                rank(higherShortWithHighAverage, lowerShortWithLowAverage).candidate());
     }
 
     @Test
@@ -204,7 +200,7 @@ class ParameterCandidateRankingServiceTest {
 
         assertTrue(result.available());
         assertEquals(1, result.eligibleCombinations());
-        assertEquals(negativeReturn, result.topCandidates().get(0).candidate());
+        assertEquals(negativeReturn, result.topRankedCandidate().candidate());
     }
 
     @Test
@@ -234,13 +230,13 @@ class ParameterCandidateRankingServiceTest {
     }
 
     @Test
-    void topCandidateListIsImmutable() {
+    void rankingResultDoesNotExposeRankTwoThroughFive() {
         ParameterCandidateRankingResult result = service.rank(availableGrid(List.of(
                 candidate(5, 20, 6, 1.0, -5.0, 5.0)
         )));
 
-        assertThrows(UnsupportedOperationException.class,
-                () -> result.topCandidates().add(result.topCandidates().get(0)));
+        assertEquals(1, result.topRankedCandidate().rank());
+        assertEquals(1, ParameterCandidateRankingResult.class.getRecordComponents().length - 6);
     }
 
     @Test
@@ -257,7 +253,7 @@ class ParameterCandidateRankingServiceTest {
                 6,
                 0,
                 1,
-                List.of()
+                null
         ));
     }
 
@@ -296,12 +292,12 @@ class ParameterCandidateRankingServiceTest {
         assertTrue(firstRun.available());
         assertEquals(expectedEligible, firstRun.eligibleCombinations());
         assertEquals(7_830 - expectedEligible, firstRun.excludedCombinations());
-        assertEquals(5, firstRun.topCandidates().size());
+        assertEquals(1, firstRun.topRankedCandidate().rank());
         assertEquals(firstRun, secondRun);
     }
 
-    private List<RankedParameterCandidate> rank(ParameterCandidateEvaluation... candidates) {
-        return service.rank(availableGrid(List.of(candidates))).topCandidates();
+    private RankedParameterCandidate rank(ParameterCandidateEvaluation... candidates) {
+        return service.rank(availableGrid(List.of(candidates))).topRankedCandidate();
     }
 
     private ParameterGridSearchResult availableGrid(List<ParameterCandidateEvaluation> candidates) {
