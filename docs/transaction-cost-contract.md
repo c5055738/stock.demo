@@ -84,4 +84,3 @@ percentages are rounded once to two decimal places at the response boundary.
 - Commission and slippage are transparent estimates and do not represent every
   broker, security, trading venue or market condition.
 - Historical cost-adjusted performance does not predict future returns.
-
