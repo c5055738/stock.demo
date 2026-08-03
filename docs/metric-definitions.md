@@ -8,7 +8,7 @@ These definitions are the canonical performance rules used by the Spring Boot ba
 - Existing moving-average crossover signals and same-day close execution are retained.
 - Entry occurs at the buy-signal day's close. The strategy does not receive the return from the previous close to the entry close.
 - Exit occurs at the sell-signal day's close. The return from the previous close to the exit close is included.
-- No transaction costs, slippage, taxes, stop losses or additional position-sizing rules are included.
+- Headline strategy metrics are gross metrics and do not deduct transaction costs, slippage or taxes. Estimated commission and slippage effects are reported separately through `costAnalysis`; stop losses and additional position-sizing rules are not included.
 - Percentage metrics are returned in percentage units. For example, `12.5` means `12.5%`.
 
 ## Trade Activity
