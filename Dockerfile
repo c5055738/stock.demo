@@ -1,3 +1,13 @@
+FROM node:22-alpine AS frontend-build
+
+WORKDIR /frontend
+
+COPY src/main/resources/static/package.json src/main/resources/static/package-lock.json ./
+RUN npm ci
+
+COPY src/main/resources/static/ ./
+RUN npm run build
+
 FROM eclipse-temurin:21-jdk-jammy AS build
 
 WORKDIR /workspace
@@ -7,6 +17,7 @@ COPY mvnw pom.xml ./
 RUN chmod +x mvnw && ./mvnw -q -DskipTests dependency:go-offline
 
 COPY src src
+COPY --from=frontend-build /frontend/dist/ src/main/resources/static/
 RUN ./mvnw -q -DskipTests clean package
 
 FROM eclipse-temurin:21-jre-jammy
